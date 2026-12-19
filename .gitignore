@@ -1,11 +1,12 @@
-# Local learner state and workspaces
-.hsf/
-.hsf-data/
-.assignments/
-workspace/
-workspaces/
-submissions/
-reports/
+# Local learner state and workspaces (repo-root only; keep source packages named
+# "workspace" under src/ tracked)
+/.hsf/
+/.hsf-data/
+/.assignments/
+/workspace/
+/workspaces/
+/submissions/
+/reports/
 
 # Secrets and local configuration
 .env

@@ -2,12 +2,14 @@
 
 M0 exposes the foundation surface and M1 adds read-only catalogue browsing.
 M2 adds path selection, the challenge engine, and progression decisions.
-Workspace, runner, assessment, and AI commands arrive with the milestones that
-own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
+M3 adds workspace provisioning and the local HTML challenge page.
+Runner, assessment, and AI commands arrive with the milestones that own them
+(see ``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
 
+import webbrowser
 from typing import Annotated, Any
 
 import typer
@@ -24,12 +26,13 @@ from hsf.cli.console import (
     fail,
 )
 from hsf.cli.path import path_app
-from hsf.cli.session import open_service
+from hsf.cli.session import open_service, open_workspace_service
 from hsf.cli.skills import skills_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
 from hsf.domain.assignment import Assignment
 from hsf.persistence.database import Database
+from hsf.workspace.errors import WorkspaceError
 
 app = typer.Typer(
     add_completion=False,
@@ -166,3 +169,55 @@ def history(
 
 def _history_payload(assignment: Assignment) -> dict[str, Any]:
     return assignment.model_dump(mode="json")
+
+
+@app.command("open")
+def open_page(
+    print_only: Annotated[
+        bool, typer.Option("--print", help="Only print the page location; do not launch a browser.")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Provision the active workspace and open its local HTML challenge page."""
+    service = open_workspace_service()
+    try:
+        prepared = service.prepare()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except WorkspaceError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    uri = prepared.page.as_uri()
+    launched = False if print_only else _launch_browser(uri)
+
+    if as_json:
+        emit_json(
+            {
+                "assignment": prepared.assignment_id,
+                "challenge": prepared.challenge_id,
+                "workspace": str(prepared.workspace),
+                "page": str(prepared.page),
+                "page_uri": uri,
+                "browser_launched": launched,
+                "copied": list(prepared.copied),
+                "preserved": list(prepared.preserved),
+            }
+        )
+        return
+
+    if prepared.copied:
+        typer.echo(f"Copied {len(prepared.copied)} starter file(s) into {prepared.workspace}.")
+    if launched:
+        typer.echo(f"Opened {uri}")
+    else:
+        typer.echo(f"Open this page in your browser: {prepared.page}")
+
+
+def _launch_browser(uri: str) -> bool:
+    """Best-effort browser launch. Returns whether a browser was opened."""
+    try:
+        return webbrowser.open(uri)
+    except Exception:  # pragma: no cover - platform dependent; fall back to printing the path
+        return False

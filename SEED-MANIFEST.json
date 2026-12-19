@@ -1,7 +1,7 @@
 {
   "name": "harness-skill-factory-seed",
   "created": "2026-12-19",
-  "file_count": 104,
+  "file_count": 117,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -10,8 +10,8 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "8e0e984d90350517aa984d3df72148e5ab89b174ca1d248a310005a094c2a042",
-      "size_bytes": 388
+      "sha256": "c70af05ef00665ecc5c54da11451c10bcf343a41e77ad034959da54ae4ce21b2",
+      "size_bytes": 473
     },
     {
       "path": "AGENTS.md",
@@ -40,8 +40,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "2de9af60d8dfd6a5ec4b7c4ae855986b4704ff6c0bf1322014f3061e5528e30f",
-      "size_bytes": 6697
+      "sha256": "6fede64ad865ffc58ec1c26019900b68f687017af0d1fb4be504b8114b1e4ee9",
+      "size_bytes": 7085
     },
     {
       "path": "ROADMAP.md",
@@ -300,8 +300,8 @@
     },
     {
       "path": "pyproject.toml",
-      "sha256": "932fdee43035057b9c21832320a2fee3ad5d5397bf990ad7677471d09fb66509",
-      "size_bytes": 1530
+      "sha256": "6be1bc403ae917c9348c29502d8ec8a2d81d43bf7c1e7dc838d1f59a1ab66dc5",
+      "size_bytes": 1689
     },
     {
       "path": "schemas/assessment.schema.json",
@@ -354,6 +354,11 @@
       "size_bytes": 10388
     },
     {
+      "path": "src/hsf/application/workspace.py",
+      "sha256": "4b731fd19293b200cec460c4088b56a1f26e029a476b6aa7822bb4ac3d83a7f3",
+      "size_bytes": 2653
+    },
+    {
       "path": "src/hsf/catalogue/__init__.py",
       "sha256": "9bfacc4f61deccb23f4bcc79a853c0012f5fcfb798aa6b4344ed6956cdefc307",
       "size_bytes": 82
@@ -380,8 +385,8 @@
     },
     {
       "path": "src/hsf/cli/app.py",
-      "sha256": "f8031bc4a27e84ec4fe2c7719b8ac3e0c249178509b8a8930b3419e4f23aaca8",
-      "size_bytes": 6007
+      "sha256": "fe4e20c10cea9c0eec853dee4f2435c15c0dc35eb3f31329d08a7367344e07c3",
+      "size_bytes": 7963
     },
     {
       "path": "src/hsf/cli/challenge.py",
@@ -400,8 +405,8 @@
     },
     {
       "path": "src/hsf/cli/session.py",
-      "sha256": "8e6e1beeb2f8260f895772fc6ca1272a02963b2f2c4b92670c01f43c8ed4615c",
-      "size_bytes": 1460
+      "sha256": "902f828839e4866603957527330586f168dc88df923458ed4cfa078567c9071d",
+      "size_bytes": 2277
     },
     {
       "path": "src/hsf/cli/skills.py",
@@ -474,9 +479,54 @@
       "size_bytes": 1285
     },
     {
+      "path": "src/hsf/presentation/__init__.py",
+      "sha256": "5af958105ee088c76026105a3c713f106e7c32476aa2f018b4dc2260d803bc98",
+      "size_bytes": 534
+    },
+    {
+      "path": "src/hsf/presentation/markdown.py",
+      "sha256": "d9b0707f61b542c4fb8d471f1d7611356cfa7e316b698232c7a0baef38b6be10",
+      "size_bytes": 887
+    },
+    {
+      "path": "src/hsf/presentation/renderer.py",
+      "sha256": "8e03a499dcea209410c13d502ba296ddacaff0094ceb5d0990285188a9fa72d1",
+      "size_bytes": 3020
+    },
+    {
+      "path": "src/hsf/presentation/templates/challenge.html.j2",
+      "sha256": "242df72fc9b00a973562445974f4644c136d6f830ea54eb8d803a08771efacae",
+      "size_bytes": 3535
+    },
+    {
       "path": "src/hsf/resources.py",
       "sha256": "66302394a669f4d3335a9863d90c7bd29020433416efab9e30efaa8d9c66bde9",
       "size_bytes": 898
+    },
+    {
+      "path": "src/hsf/workspace/__init__.py",
+      "sha256": "f050acbbbc8ddc6fabd5d5612d2806f8eca18c18b46e5ba11a18b13f85f054e7",
+      "size_bytes": 81
+    },
+    {
+      "path": "src/hsf/workspace/errors.py",
+      "sha256": "490e5939d72255c913d9986dd05eca0b097f99feb1f27420a2a817bcaa51591c",
+      "size_bytes": 382
+    },
+    {
+      "path": "src/hsf/workspace/provisioner.py",
+      "sha256": "985cfa00c757baba40ab210053c55b40d3ae5821fd97c2b9a962f34c0768123d",
+      "size_bytes": 2861
+    },
+    {
+      "path": "tests/__init__.py",
+      "sha256": "2345d6784f00d80d2891a923a3791ca4c01bb2ce43a5e4c52d293b092c3cbef9",
+      "size_bytes": 65
+    },
+    {
+      "path": "tests/support.py",
+      "sha256": "41e55a24c95816724658e953979be1c5c84f4c0396c1fa861dfbf44fa8e4558a",
+      "size_bytes": 3595
     },
     {
       "path": "tests/test_catalogue.py",
@@ -490,13 +540,18 @@
     },
     {
       "path": "tests/test_cli_challenge.py",
-      "sha256": "eab1add9a766c8abcaf7f5442deb6027da0fc0b4dd69428862f2e3cce4a007f5",
-      "size_bytes": 9948
+      "sha256": "607322a00a3b4af0754300b02618d212160e031b7d23ea9e8b4fa25b6693f59c",
+      "size_bytes": 8347
     },
     {
       "path": "tests/test_cli_skills.py",
       "sha256": "a22dcee63007972521cd6ba80c91b732d9be07d9388156d9d79077acf7990f51",
       "size_bytes": 2620
+    },
+    {
+      "path": "tests/test_cli_workspace.py",
+      "sha256": "5da32a5477525bbb9260e940eade56f4b7f8e5c0c1e383753df59f0210b569da",
+      "size_bytes": 6633
     },
     {
       "path": "tests/test_config.py",
@@ -519,9 +574,19 @@
       "size_bytes": 2369
     },
     {
+      "path": "tests/test_presentation.py",
+      "sha256": "619a86bc51d83d601da9d30ec90da341af538bc4b50d5b031e67d8929c41f2ea",
+      "size_bytes": 4767
+    },
+    {
       "path": "tests/test_progression.py",
       "sha256": "0ec8de7900ed586de250a73683b767142e6e959681035e9db5685e013e23dcfb",
       "size_bytes": 6830
+    },
+    {
+      "path": "tests/test_workspace.py",
+      "sha256": "fb5f7df58da740c82caecd69993c1211fd67a802ea6ba6c80a08381023ed4be7",
+      "size_bytes": 4952
     }
   ]
 }

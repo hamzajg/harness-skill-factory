@@ -26,13 +26,14 @@ from hsf.cli.app import app
 from hsf.cli.console import EXIT_STATE_ERROR
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 from hsf.persistence.database import Database
+from tests import support
 
 runner = CliRunner()
 
-SKILL_ID = "computer-science/fundamentals"
-FIRST = "cs-fnd-001"
-SECOND = "cs-fnd-002"
-THIRD = "cs-fnd-003"
+SKILL_ID = support.REAL_SKILL_ID
+FIRST = support.REAL_FIRST_CHALLENGE
+SECOND = support.REAL_SECOND_CHALLENGE
+THIRD = support.REAL_THIRD_CHALLENGE
 
 
 @pytest.fixture(autouse=True)
@@ -51,59 +52,6 @@ def build_service(tmp_path: Path, content_root: Path | None = None) -> Progressi
         SqliteAssignmentRepository(database),
         tmp_path / "workspaces",
     )
-
-
-def _write_demo_catalogue(root: Path) -> Path:
-    """Write a minimal catalogue whose single challenge offers only pure-craft."""
-    skill_dir = root / "skills" / "demo" / "skill"
-    challenge_dir = skill_dir / "challenges" / "c1"
-    challenge_dir.mkdir(parents=True)
-    (skill_dir / "skill.yaml").write_text(
-        "id: demo/skill\n"
-        "version: 0.1.0\n"
-        "title: Demo\n"
-        "description: A demo skill.\n"
-        "domain: demo\n"
-        "learning_outcomes:\n"
-        "  - outcome\n"
-        "competencies:\n"
-        "  - id: comp\n"
-        "    title: Competency\n"
-        "    description: A competency.\n"
-        "    dimensions: [knowledge]\n"
-        "challenge_ids:\n"
-        "  - c1\n"
-        "progression:\n"
-        "  strategy: ordered\n"
-        "  allow_continue_after_needs_revision: true\n",
-        encoding="utf-8",
-    )
-    (challenge_dir / "challenge.yaml").write_text(
-        "id: c1\n"
-        "version: 1.0.0\n"
-        "title: Challenge one\n"
-        "summary: Do the thing.\n"
-        "skill_id: demo/skill\n"
-        "sequence: 1\n"
-        "difficulty: L1\n"
-        "estimated_minutes: 10\n"
-        "type: code\n"
-        "objectives:\n"
-        "  - objective\n"
-        "competencies:\n"
-        "  - id: comp\n"
-        "    dimensions: [knowledge]\n"
-        "practice_modes: [pure-craft]\n"
-        "deliverables:\n"
-        "  - id: d\n"
-        "    description: deliverable\n"
-        "    required: true\n"
-        "assessment:\n"
-        "  rubric: rubric.yaml\n",
-        encoding="utf-8",
-    )
-    (challenge_dir / "rubric.yaml").write_text("version: 1.0.0\n", encoding="utf-8")
-    return root
 
 
 # -- Service behaviour ------------------------------------------------------
@@ -196,7 +144,7 @@ def test_exhausting_the_path_resolves_no_further_challenge(tmp_path: Path) -> No
 
 
 def test_requesting_an_unoffered_practice_mode_fails(tmp_path: Path) -> None:
-    content = _write_demo_catalogue(tmp_path / "content")
+    content = support.write_demo_catalogue(tmp_path / "content")
     service = build_service(tmp_path / "state", content)
     service.use_path("demo/skill")
 

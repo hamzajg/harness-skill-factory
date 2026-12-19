@@ -12,9 +12,16 @@ from typing import Any, Final, NoReturn
 
 import typer
 
+EXIT_CHECK_FAILED: Final = 1
 EXIT_CONFIGURATION_ERROR: Final = 2
 EXIT_CONTENT_ERROR: Final = 3
 EXIT_STATE_ERROR: Final = 4
+# Executing challenge checks runs learner code on this machine, so it needs the
+# learner's explicit consent (ADR-003). Distinct from a test failure.
+EXIT_CONSENT_REQUIRED: Final = 5
+# No check could run because the runtime or adapter was unavailable; the learner
+# did not fail anything. Distinct from both a test failure and a content error.
+EXIT_RUNTIME_UNAVAILABLE: Final = 6
 
 
 def fail(message: str, *, code: int) -> NoReturn:

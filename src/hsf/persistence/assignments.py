@@ -116,6 +116,19 @@ class SqliteAssignmentRepository:
             )
             connection.commit()
 
+    def record_submission(self, assignment_id: str, submission_id: str, *, updated_at: str) -> None:
+        """Mark an assignment submitted and point it at the latest snapshot.
+
+        It remains an open assignment awaiting a learner decision, so
+        ``hsf continue`` still resolves it.
+        """
+        with closing(self._database.connect()) as connection:
+            connection.execute(
+                "UPDATE assignments SET active_submission_id = ?, status = ?, updated_at = ? WHERE id = ?",
+                (submission_id, "submitted", updated_at, assignment_id),
+            )
+            connection.commit()
+
 
 def _decisions_for(
     connection: sqlite3.Connection, assignment_ids: list[str]

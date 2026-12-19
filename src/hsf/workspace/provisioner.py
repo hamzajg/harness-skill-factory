@@ -14,7 +14,7 @@ from pathlib import Path
 
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord
-from hsf.workspace.errors import WorkspacePathError
+from hsf.workspace.paths import confine_to_root
 
 
 @dataclass(frozen=True)
@@ -71,12 +71,7 @@ class WorkspaceProvisioner:
 
     def _confine(self, path: Path) -> Path:
         """Resolve ``path`` and reject anything outside the workspace root."""
-        resolved = path.resolve()
-        if resolved != self._root and self._root not in resolved.parents:
-            raise WorkspacePathError(
-                f"Workspace path {path} is outside the configured workspace root {self._root}."
-            )
-        return resolved
+        return confine_to_root(self._root, path)
 
 
 __all__ = ["WorkspaceProvisioner", "WorkspaceResult"]

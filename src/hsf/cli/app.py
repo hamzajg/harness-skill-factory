@@ -3,35 +3,43 @@
 M0 exposes the foundation surface and M1 adds read-only catalogue browsing.
 M2 adds path selection, the challenge engine, and progression decisions.
 M3 adds workspace provisioning and the local HTML challenge page.
-Runner, assessment, and AI commands arrive with the milestones that own them
-(see ``ROADMAP.md`` and ``implementation/prompts/``).
+M4 adds deterministic check execution (``hsf test``) and immutable submission
+capture (``hsf submit``). Assessment and AI commands arrive with the milestones
+that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
 
 import webbrowser
+from collections.abc import Sequence
 from typing import Annotated, Any
 
 import typer
 
 from hsf import __version__
 from hsf.application.errors import AssignmentError
+from hsf.application.practice import CheckRunResult, SubmissionResult
 from hsf.catalogue.errors import CatalogueError
 from hsf.cli.challenge import challenge_app
 from hsf.cli.console import (
+    EXIT_CHECK_FAILED,
     EXIT_CONFIGURATION_ERROR,
+    EXIT_CONSENT_REQUIRED,
     EXIT_CONTENT_ERROR,
+    EXIT_RUNTIME_UNAVAILABLE,
     EXIT_STATE_ERROR,
     emit_json,
     fail,
 )
 from hsf.cli.path import path_app
-from hsf.cli.session import open_service, open_workspace_service
+from hsf.cli.session import open_practice_service, open_service, open_workspace_service
 from hsf.cli.skills import skills_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
 from hsf.domain.assignment import Assignment
+from hsf.domain.submission import CheckEvidence
 from hsf.persistence.database import Database
+from hsf.runner.errors import ConsentRequiredError, RunnerError
 from hsf.workspace.errors import WorkspaceError
 
 app = typer.Typer(
@@ -221,3 +229,183 @@ def _launch_browser(uri: str) -> bool:
         return webbrowser.open(uri)
     except Exception:  # pragma: no cover - platform dependent; fall back to printing the path
         return False
+
+
+@app.command("test")
+def test(
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Grant one-time consent to execute the challenge's checks on this machine."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Run the active challenge's declared checks and record the evidence."""
+    service = open_practice_service()
+    try:
+        target = service.target()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except RunnerError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+
+    if not target.has_checks:
+        message = (
+            f"Challenge {target.challenge_id} declares no automated checks. "
+            "Practise it manually and review it against its rubric."
+        )
+        if as_json:
+            emit_json(
+                {
+                    "assignment": target.assignment_id,
+                    "challenge": target.challenge_id,
+                    "ran": False,
+                    "checks": [],
+                    "message": message,
+                }
+            )
+        else:
+            typer.echo(message)
+        return
+
+    adapter = target.adapter
+    # ``has_checks`` guarantees a resolved adapter; this narrows the type for the checker.
+    assert adapter is not None
+    if target.requires_consent and not service.consent_granted(adapter):
+        if not yes:
+            fail(
+                f"Running the {adapter} checks executes workspace code on this machine and is not a "
+                "hardened sandbox. Re-run with 'hsf test --yes' to consent once.",
+                code=EXIT_CONSENT_REQUIRED,
+            )
+        service.grant_consent(adapter)
+
+    try:
+        result = service.run_checks()
+    except ConsentRequiredError as exc:
+        fail(str(exc), code=EXIT_CONSENT_REQUIRED)
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except RunnerError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+
+    if as_json:
+        emit_json(
+            {
+                "assignment": result.assignment_id,
+                "challenge": result.challenge_id,
+                "ran": True,
+                "checks": [_check_payload(item) for item in result.evidence],
+            }
+        )
+    else:
+        _print_checks(result)
+
+    raise typer.Exit(code=_check_exit_code(result.evidence))
+
+
+def _print_checks(result: CheckRunResult) -> None:
+    """Print a human-readable summary of one check run."""
+    typer.echo(f"Ran {len(result.evidence)} check(s) for {result.challenge_id} (assignment {result.assignment_id}).")
+    for item in result.evidence:
+        exit_code = "-" if item.exit_code is None else str(item.exit_code)
+        source = "canonical" if item.authoritative else "workspace (non-authoritative)"
+        typer.echo(f"  {item.adapter} [{source}]: {item.status} (exit {exit_code}, {item.duration_seconds:.2f}s)")
+    for item in result.evidence:
+        if item.status == "not_run":
+            typer.echo(f"Note: {item.adapter} could not run; the adapter or its runtime may be unavailable.")
+        elif item.status in {"failed", "error"}:
+            if item.stdout.strip():
+                typer.echo(item.stdout.rstrip())
+            if item.stderr.strip():
+                typer.secho(item.stderr.rstrip(), err=True)
+
+
+def _check_payload(evidence: CheckEvidence) -> dict[str, Any]:
+    """Serialize one evidence record to a stable JSON object."""
+    return {
+        "id": evidence.id,
+        "assignment_id": evidence.assignment_id,
+        "challenge_id": evidence.challenge_id,
+        "challenge_version": evidence.challenge_version,
+        "adapter": evidence.adapter,
+        "checks_source": evidence.checks_source,
+        "authoritative": evidence.authoritative,
+        "status": evidence.status,
+        "exit_code": evidence.exit_code,
+        "duration_seconds": evidence.duration_seconds,
+        "command": list(evidence.command),
+        "stdout": evidence.stdout,
+        "stderr": evidence.stderr,
+        "recorded_at": evidence.recorded_at,
+    }
+
+
+def _check_exit_code(evidence: Sequence[CheckEvidence]) -> int:
+    """Map check evidence to a CLI exit code.
+
+    A learner test failure is ``EXIT_CHECK_FAILED``; a run that could not happen
+    (missing runtime, adapter error) is ``EXIT_RUNTIME_UNAVAILABLE``; everything
+    passing is ``0``.
+    """
+    if any(item.status == "failed" for item in evidence):
+        return EXIT_CHECK_FAILED
+    if any(item.status in {"not_run", "error"} for item in evidence):
+        return EXIT_RUNTIME_UNAVAILABLE
+    return 0
+
+
+@app.command("submit")
+def submit(
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Capture the active workspace as an immutable submission snapshot."""
+    service = open_practice_service()
+    try:
+        plan = service.plan_submission()
+        result = service.submit()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except WorkspaceError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except NotADirectoryError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        payload = _submission_payload(result)
+        payload["capture_plan"] = {"included": list(plan.included), "excluded": list(plan.excluded)}
+        emit_json(payload)
+        return
+
+    submission = result.submission
+    typer.echo(f"Capture plan: {len(plan.included)} file(s) included, {len(plan.excluded)} path(s) excluded.")
+    typer.echo(
+        f"Captured submission {submission.id} (attempt {submission.attempt_number}) "
+        f"for {submission.challenge_id} (assignment {submission.assignment_id})."
+    )
+    if submission.check_evidence_ids:
+        count = len(submission.check_evidence_ids)
+        typer.echo(f"Linked {count} check evidence record(s). Run 'hsf test' to produce more.")
+
+
+def _submission_payload(result: SubmissionResult) -> dict[str, Any]:
+    """Serialize a captured submission and its linked evidence to stable JSON."""
+    submission = result.submission
+    return {
+        "id": submission.id,
+        "assignment_id": submission.assignment_id,
+        "challenge_id": submission.challenge_id,
+        "challenge_version": submission.challenge_version,
+        "content_digest": submission.content_digest,
+        "attempt_number": submission.attempt_number,
+        "submitted_at": submission.submitted_at,
+        "files": [entry.model_dump(mode="json") for entry in submission.files],
+        "check_evidence_ids": list(submission.check_evidence_ids),
+        "exclusions": list(submission.exclusions),
+        "evidence": [_check_payload(item) for item in result.evidence],
+    }

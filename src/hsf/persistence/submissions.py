@@ -1,0 +1,221 @@
+"""SQLite adapter for immutable submissions and deterministic check evidence.
+
+Submissions are append-only: inserting a revision adds rows and never rewrites an
+earlier snapshot. Each submission and evidence row pins the assignment's challenge
+version and content digest; canonical content is never stored here.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import closing
+
+from hsf.domain.submission import CheckEvidence, Submission, SubmissionFile
+from hsf.persistence.database import Database
+
+_INSERT_SUBMISSION = (
+    "INSERT INTO submissions "
+    "(id, assignment_id, attempt_number, challenge_id, challenge_version, content_digest, submitted_at) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?)"
+)
+_INSERT_EVIDENCE = (
+    "INSERT INTO check_evidence "
+    "(id, assignment_id, challenge_id, challenge_version, content_digest, adapter, command, checks_source, "
+    " authoritative, status, exit_code, duration_seconds, stdout, stderr, recorded_at) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+
+
+class SqliteSubmissionRepository:
+    """Persist submissions, their file manifests, and check evidence."""
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def add(self, submission: Submission) -> None:
+        """Insert a complete snapshot, including its evidence references."""
+        with closing(self._database.connect()) as connection:
+            connection.execute(
+                _INSERT_SUBMISSION,
+                (
+                    submission.id,
+                    submission.assignment_id,
+                    submission.attempt_number,
+                    submission.challenge_id,
+                    submission.challenge_version,
+                    submission.content_digest,
+                    submission.submitted_at,
+                ),
+            )
+            connection.executemany(
+                "INSERT INTO submission_files (submission_id, path, size_bytes, sha256) VALUES (?, ?, ?, ?)",
+                [(submission.id, item.path, item.size_bytes, item.sha256) for item in submission.files],
+            )
+            connection.executemany(
+                "INSERT INTO submission_exclusions (submission_id, path) VALUES (?, ?)",
+                [(submission.id, path) for path in submission.exclusions],
+            )
+            connection.executemany(
+                "INSERT INTO submission_evidence (submission_id, evidence_id) VALUES (?, ?)",
+                [(submission.id, evidence_id) for evidence_id in submission.check_evidence_ids],
+            )
+            connection.commit()
+
+    def get(self, submission_id: str) -> Submission | None:
+        with closing(self._database.connect()) as connection:
+            row = connection.execute("SELECT * FROM submissions WHERE id = ?", (submission_id,)).fetchone()
+            if row is None:
+                return None
+            files = _files_for(connection, submission_id)
+            exclusions = _exclusions_for(connection, submission_id)
+            evidence_ids = _evidence_ids_for(connection, submission_id)
+        return _row_to_submission(row, files, exclusions, evidence_ids)
+
+    def list_for_assignment(self, assignment_id: str) -> tuple[Submission, ...]:
+        with closing(self._database.connect()) as connection:
+            rows = connection.execute(
+                "SELECT * FROM submissions WHERE assignment_id = ? ORDER BY attempt_number, id",
+                (assignment_id,),
+            ).fetchall()
+            submissions = tuple(
+                _row_to_submission(
+                    row,
+                    _files_for(connection, str(row["id"])),
+                    _exclusions_for(connection, str(row["id"])),
+                    _evidence_ids_for(connection, str(row["id"])),
+                )
+                for row in rows
+            )
+        return submissions
+
+    def count_for_assignment(self, assignment_id: str) -> int:
+        with closing(self._database.connect()) as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS total FROM submissions WHERE assignment_id = ?", (assignment_id,)
+            ).fetchone()
+        return 0 if row is None else int(row["total"])
+
+    def add_evidence(self, evidence: CheckEvidence) -> None:
+        with closing(self._database.connect()) as connection:
+            connection.execute(_INSERT_EVIDENCE, _evidence_values(evidence))
+            connection.commit()
+
+    def get_evidence(self, evidence_id: str) -> CheckEvidence | None:
+        with closing(self._database.connect()) as connection:
+            row = connection.execute("SELECT * FROM check_evidence WHERE id = ?", (evidence_id,)).fetchone()
+        return None if row is None else _row_to_evidence(row)
+
+    def latest_evidence(self, assignment_id: str, *, content_digest: str) -> tuple[CheckEvidence, ...]:
+        """Return the most recent run's evidence for ``assignment_id``."""
+        with closing(self._database.connect()) as connection:
+            marker = connection.execute(
+                "SELECT MAX(recorded_at) AS latest FROM check_evidence WHERE assignment_id = ? AND content_digest = ?",
+                (assignment_id, content_digest),
+            ).fetchone()
+            latest = None if marker is None else marker["latest"]
+            if latest is None:
+                return ()
+            rows = connection.execute(
+                "SELECT * FROM check_evidence WHERE assignment_id = ? AND content_digest = ? AND recorded_at = ? "
+                "ORDER BY id",
+                (assignment_id, content_digest, latest),
+            ).fetchall()
+        return tuple(_row_to_evidence(row) for row in rows)
+
+
+def _evidence_values(evidence: CheckEvidence) -> tuple[object, ...]:
+    return (
+        evidence.id,
+        evidence.assignment_id,
+        evidence.challenge_id,
+        evidence.challenge_version,
+        evidence.content_digest,
+        evidence.adapter,
+        json.dumps(list(evidence.command)),
+        evidence.checks_source,
+        int(evidence.authoritative),
+        evidence.status,
+        evidence.exit_code,
+        evidence.duration_seconds,
+        evidence.stdout,
+        evidence.stderr,
+        evidence.recorded_at,
+    )
+
+
+def _files_for(connection: sqlite3.Connection, submission_id: str) -> tuple[SubmissionFile, ...]:
+    rows = connection.execute(
+        "SELECT path, size_bytes, sha256 FROM submission_files WHERE submission_id = ? ORDER BY path",
+        (submission_id,),
+    ).fetchall()
+    return tuple(
+        SubmissionFile(path=str(row["path"]), size_bytes=int(row["size_bytes"]), sha256=str(row["sha256"]))
+        for row in rows
+    )
+
+
+def _exclusions_for(connection: sqlite3.Connection, submission_id: str) -> tuple[str, ...]:
+    rows = connection.execute(
+        "SELECT path FROM submission_exclusions WHERE submission_id = ? ORDER BY path",
+        (submission_id,),
+    ).fetchall()
+    return tuple(str(row["path"]) for row in rows)
+
+
+def _row_to_submission(
+    row: sqlite3.Row,
+    files: tuple[SubmissionFile, ...],
+    exclusions: tuple[str, ...],
+    evidence_ids: tuple[str, ...],
+) -> Submission:
+    return Submission(
+        id=str(row["id"]),
+        assignment_id=str(row["assignment_id"]),
+        attempt_number=int(row["attempt_number"]),
+        challenge_id=str(row["challenge_id"]),
+        challenge_version=str(row["challenge_version"]),
+        content_digest=str(row["content_digest"]),
+        submitted_at=str(row["submitted_at"]),
+        files=files,
+        check_evidence_ids=evidence_ids,
+        exclusions=exclusions,
+    )
+
+
+def _evidence_ids_for(connection: sqlite3.Connection, submission_id: str) -> tuple[str, ...]:
+    rows = connection.execute(
+        "SELECT evidence_id FROM submission_evidence WHERE submission_id = ? ORDER BY id",
+        (submission_id,),
+    ).fetchall()
+    return tuple(str(row["evidence_id"]) for row in rows)
+
+
+def _row_to_evidence(row: sqlite3.Row) -> CheckEvidence:
+    return CheckEvidence(
+        id=str(row["id"]),
+        assignment_id=str(row["assignment_id"]),
+        challenge_id=str(row["challenge_id"]),
+        challenge_version=str(row["challenge_version"]),
+        content_digest=str(row["content_digest"]),
+        adapter=str(row["adapter"]),
+        command=_parse_command(row["command"]),
+        checks_source=row["checks_source"],
+        authoritative=bool(row["authoritative"]),
+        status=row["status"],
+        exit_code=None if row["exit_code"] is None else int(row["exit_code"]),
+        duration_seconds=float(row["duration_seconds"]),
+        stdout=str(row["stdout"]),
+        stderr=str(row["stderr"]),
+        recorded_at=str(row["recorded_at"]),
+    )
+
+
+def _parse_command(raw: object) -> tuple[str, ...]:
+    parsed = json.loads(str(raw))
+    if not isinstance(parsed, list):
+        return ()
+    return tuple(str(item) for item in parsed)
+
+
+__all__ = ["SqliteSubmissionRepository"]

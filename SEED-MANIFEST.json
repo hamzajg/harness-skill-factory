@@ -1,7 +1,7 @@
 {
   "name": "harness-skill-factory-seed",
   "created": "2026-12-19",
-  "file_count": 117,
+  "file_count": 132,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -40,8 +40,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "6fede64ad865ffc58ec1c26019900b68f687017af0d1fb4be504b8114b1e4ee9",
-      "size_bytes": 7085
+      "sha256": "f7f97a0a52262d548194bf9e45f2340d75a2751cebf19b12b7176905250e3d1e",
+      "size_bytes": 7805
     },
     {
       "path": "ROADMAP.md",
@@ -349,6 +349,11 @@
       "size_bytes": 1056
     },
     {
+      "path": "src/hsf/application/practice.py",
+      "sha256": "dc55dce68a7a3e666e00241e34f5fe8335a442c00b97e275170a093aa8f4fe68",
+      "size_bytes": 6770
+    },
+    {
       "path": "src/hsf/application/service.py",
       "sha256": "02691b9ced112259df1a8e66fb2ffef66e4b1d578170b8f7948bd9b48cca9237",
       "size_bytes": 10388
@@ -385,8 +390,8 @@
     },
     {
       "path": "src/hsf/cli/app.py",
-      "sha256": "fe4e20c10cea9c0eec853dee4f2435c15c0dc35eb3f31329d08a7367344e07c3",
-      "size_bytes": 7963
+      "sha256": "053603f39831b0f05a3634385c0e3ffe804e88125d4dc0607f6c51ab789a9b94",
+      "size_bytes": 15434
     },
     {
       "path": "src/hsf/cli/challenge.py",
@@ -395,8 +400,8 @@
     },
     {
       "path": "src/hsf/cli/console.py",
-      "sha256": "90381e22adad39a6e27455cc1673671f754adfd98a13385939d4779b8c4dec6b",
-      "size_bytes": 832
+      "sha256": "46d8fb87b6d4debb9c9c7f8f379949e6e7f3e5efdffe77a81010e79ad211b219",
+      "size_bytes": 1241
     },
     {
       "path": "src/hsf/cli/path.py",
@@ -405,8 +410,8 @@
     },
     {
       "path": "src/hsf/cli/session.py",
-      "sha256": "902f828839e4866603957527330586f168dc88df923458ed4cfa078567c9071d",
-      "size_bytes": 2277
+      "sha256": "3042aa7c14c87da2efc6e5932f7fa2d36ef48fa605e87ca5aabc0f90bd348f09",
+      "size_bytes": 3298
     },
     {
       "path": "src/hsf/cli/skills.py",
@@ -444,6 +449,11 @@
       "size_bytes": 5237
     },
     {
+      "path": "src/hsf/domain/submission.py",
+      "sha256": "a7a2e481b29a6d5926a0b50e7a76c4604c5399cc3ee9333b23ef65954eeb7bb7",
+      "size_bytes": 2321
+    },
+    {
       "path": "src/hsf/engine/__init__.py",
       "sha256": "d400038b113cba01005966d6b267d5918deb4fe485d315f26736d8d9628f45d7",
       "size_bytes": 197
@@ -460,8 +470,8 @@
     },
     {
       "path": "src/hsf/persistence/assignments.py",
-      "sha256": "60ebd77cca1080cbe6c1004fb2688e8d312e4476a65a44becdcf9b7523a50fa3",
-      "size_bytes": 6698
+      "sha256": "ec48fde79063416fbdd95ef18f1704d98be17983091013e5096b97c81f94f553",
+      "size_bytes": 7325
     },
     {
       "path": "src/hsf/persistence/database.py",
@@ -477,6 +487,21 @@
       "path": "src/hsf/persistence/migrations/0002_assignments.sql",
       "sha256": "4b6be76ae4d24269f5a8dad3a4eb9f0a8ffb32a9e2a9f9c1c4f76699b55b8378",
       "size_bytes": 1285
+    },
+    {
+      "path": "src/hsf/persistence/migrations/0003_submissions.sql",
+      "sha256": "8c54176cd70bd346f383d2b3d0a841caec82d965a71da45789d71ee66ca72037",
+      "size_bytes": 2731
+    },
+    {
+      "path": "src/hsf/persistence/state.py",
+      "sha256": "d3a4a244416320ad60118d5b2ba9a61dd782eda8d20ffa3149064241d79fc818",
+      "size_bytes": 1390
+    },
+    {
+      "path": "src/hsf/persistence/submissions.py",
+      "sha256": "1c3e795c8b67500e1f4a54f0c9868984e11e0ec3366f3c54b653142f68e4cf7b",
+      "size_bytes": 8949
     },
     {
       "path": "src/hsf/presentation/__init__.py",
@@ -504,6 +529,36 @@
       "size_bytes": 898
     },
     {
+      "path": "src/hsf/runner/__init__.py",
+      "sha256": "54d4abfeeb4ef64178beebecc88695bebfc357fff8da8be1195a8e083ec456ed",
+      "size_bytes": 881
+    },
+    {
+      "path": "src/hsf/runner/adapters.py",
+      "sha256": "9e6b1b796b5bf219fdf07c006683e42149167def98fe18bac5903bbd66ff6998",
+      "size_bytes": 7385
+    },
+    {
+      "path": "src/hsf/runner/errors.py",
+      "sha256": "09e9108e3a0cdd91d3e815e0a5c0b0615a71bb386201755cab35ef3fdf411746",
+      "size_bytes": 814
+    },
+    {
+      "path": "src/hsf/runner/service.py",
+      "sha256": "e65502625d79591409511f80990af23ea4f9cc354999211c027854efabe01175",
+      "size_bytes": 7154
+    },
+    {
+      "path": "src/hsf/submission/__init__.py",
+      "sha256": "e7bba0be0baeb355478830d965ffe2c8782b35513f951f11b242829b0e45a6bb",
+      "size_bytes": 208
+    },
+    {
+      "path": "src/hsf/submission/capture.py",
+      "sha256": "7774363925c99d69920d400175783417f1a4c85d0619e156df4ce1ae4b4edcfc",
+      "size_bytes": 5491
+    },
+    {
       "path": "src/hsf/workspace/__init__.py",
       "sha256": "f050acbbbc8ddc6fabd5d5612d2806f8eca18c18b46e5ba11a18b13f85f054e7",
       "size_bytes": 81
@@ -514,9 +569,14 @@
       "size_bytes": 382
     },
     {
+      "path": "src/hsf/workspace/paths.py",
+      "sha256": "69896ddd888175cd62d94d2e97f884afaa40790e224e7d45b401af908adaafa4",
+      "size_bytes": 819
+    },
+    {
       "path": "src/hsf/workspace/provisioner.py",
-      "sha256": "985cfa00c757baba40ab210053c55b40d3ae5821fd97c2b9a962f34c0768123d",
-      "size_bytes": 2861
+      "sha256": "800eecb48de5a571b5a7424bc651ffbc458a093d21ba5a916e1d4ca4818c63f4",
+      "size_bytes": 2626
     },
     {
       "path": "tests/__init__.py",
@@ -542,6 +602,11 @@
       "path": "tests/test_cli_challenge.py",
       "sha256": "607322a00a3b4af0754300b02618d212160e031b7d23ea9e8b4fa25b6693f59c",
       "size_bytes": 8347
+    },
+    {
+      "path": "tests/test_cli_practice.py",
+      "sha256": "11de1b5cf4fed37d1a8ad66a8b1b757307641cd107abec59b69b68ca7bea007a",
+      "size_bytes": 4352
     },
     {
       "path": "tests/test_cli_skills.py",
@@ -582,6 +647,16 @@
       "path": "tests/test_progression.py",
       "sha256": "0ec8de7900ed586de250a73683b767142e6e959681035e9db5685e013e23dcfb",
       "size_bytes": 6830
+    },
+    {
+      "path": "tests/test_runner.py",
+      "sha256": "9c5ea541d132da2e0614e68067a1c64a79b035e050dafca37573ff730f98476c",
+      "size_bytes": 6975
+    },
+    {
+      "path": "tests/test_submission.py",
+      "sha256": "27a838ecc0450645f159f19adc1149a69f7953d2a1f9f678f4c8aa1bc3475eb6",
+      "size_bytes": 6628
     },
     {
       "path": "tests/test_workspace.py",

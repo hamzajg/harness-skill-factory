@@ -27,7 +27,7 @@ The initial product is a local-first CLI practice environment. It selects a cura
 - Three example challenges, including a Python implementation exercise with starter code and tests.
 - Small, milestone-oriented implementation prompts for Codex, Claude Code, or another coding agent.
 
-This began as a **specification and content seed**. The implementation stack is now recorded in [`docs/decisions/ADR-006-implementation-stack.md`](docs/decisions/ADR-006-implementation-stack.md) (Python core; the web surface is deferred), and the M0 foundation, M1 content catalogue, M2 challenge engine, and M3 practice workspace described below exist. The runner, assessment, and AI capabilities are not implemented yet.
+This began as a **specification and content seed**. The implementation stack is now recorded in [`docs/decisions/ADR-006-implementation-stack.md`](docs/decisions/ADR-006-implementation-stack.md) (Python core; the web surface is deferred), and the M0 foundation, M1 content catalogue, M2 challenge engine, M3 practice workspace, and M4 runner/submission slice described below exist. The assessment and AI capabilities are not implemented yet.
 
 ## Start here
 
@@ -42,7 +42,7 @@ This began as a **specification and content seed**. The implementation stack is 
 
 - Product direction: defined for the initial CLI experience.
 - Domain and content contracts: proposed and expected to evolve through reviewed changes.
-- CLI implementation: M0 foundation, M1 content catalogue, M2 challenge engine, and M3 practice workspace — project layout, configuration and HSF home resolution, structured logging with secret redaction, SQLite connection/migration bootstrap, hidden-state-free `hsf init`, `hsf --version`, read-only catalogue browsing (`hsf skills list`, `hsf skills show`) with schema validation and SHA-256 content digests, the deterministic challenge engine (`hsf path use`, `hsf path status`, `hsf challenge next`, `hsf challenge show`, `hsf continue`, `hsf history`) with pinned assignments and append-only progression decisions, and workspace provisioning plus the local HTML challenge page (`hsf open`). The runner adapters, assessment, and AI integration are not implemented yet.
+- CLI implementation: M0 foundation, M1 content catalogue, M2 challenge engine, M3 practice workspace, and M4 runner/submission slice — project layout, configuration and HSF home resolution, structured logging with secret redaction, SQLite connection/migration bootstrap, hidden-state-free `hsf init`, `hsf --version`, read-only catalogue browsing (`hsf skills list`, `hsf skills show`) with schema validation and SHA-256 content digests, the deterministic challenge engine (`hsf path use`, `hsf path status`, `hsf challenge next`, `hsf challenge show`, `hsf continue`, `hsf history`) with pinned assignments and append-only progression decisions, workspace provisioning plus the local HTML challenge page (`hsf open`), and allow-listed runner adapters with immutable submissions (`hsf test`, `hsf submit`). The assessment and AI integration are not implemented yet.
 - Sample challenges: illustrative canonical content for validating the model; review and improve them before a public release.
 
 ## Development
@@ -67,11 +67,13 @@ hsf path status         # show per-challenge progress and the active assignment
 hsf challenge next      # resolve the next eligible challenge and create a pinned assignment
 hsf challenge show      # print a summary of the active challenge
 hsf open                # provision the workspace and open the local HTML challenge page
+hsf test                # run the challenge's canonical checks and report the outcome
+hsf submit              # capture an immutable submission snapshot of the workspace
 hsf continue            # record a continuation decision and resolve the next challenge
 hsf history             # list recorded assignments, oldest first
 ```
 
-`hsf init` honours `HSF_HOME`, `HSF_WORKSPACE_ROOT`, and `HSF_LOG_LEVEL` environment variables, then `<home>/config.toml`. Catalogue commands read `HSF_CONTENT_ROOT`, then `content_root` in the config file, then the repository's bundled `content/` directory. Add `--json` for stable machine-readable output. `hsf open` provisions the active assignment's workspace (copying only the declared starter files, never overwriting learner edits), renders `challenge.html` from canonical content, and opens it in a browser; pass `--print` to only print the page path.
+`hsf init` honours `HSF_HOME`, `HSF_WORKSPACE_ROOT`, and `HSF_LOG_LEVEL` environment variables, then `<home>/config.toml`. Catalogue commands read `HSF_CONTENT_ROOT`, then `content_root` in the config file, then the repository's bundled `content/` directory. Add `--json` for stable machine-readable output. `hsf open` provisions the active assignment's workspace (copying only the declared starter files, never overwriting learner edits), renders `challenge.html` from canonical content, and opens it in a browser; pass `--print` to only print the page path. `hsf test` runs the challenge's declared checks through a named, allow-listed adapter (no shell strings); it needs the learner's explicit one-time consent (`--yes` to grant) because it executes code on the local machine, and it never treats a missing run as a failure. `hsf submit` captures an immutable, content-hashed snapshot of the workspace — excluding secrets, caches, and build output — and appends it to the attempt history.
 
 ## Core workflow
 

@@ -2,9 +2,9 @@
 
 This is the use case behind ``hsf test`` and ``hsf submit``. It resolves the
 active assignment, runs the challenge's declared checks through the deterministic
-evaluation service, honours one-time execution consent, records check evidence,
-and captures an immutable submission snapshot. No AI and no network access are
-involved.
+evaluation service, requires explicit per-run execution consent, records check
+evidence, and captures an immutable submission snapshot. No AI and no network
+access are involved.
 """
 
 from __future__ import annotations
@@ -18,15 +18,10 @@ from pathlib import Path
 from hsf.application.service import AssignmentView, ProgressionService
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.persistence.assignments import SqliteAssignmentRepository
-from hsf.persistence.state import SqliteLocalStateRepository
 from hsf.persistence.submissions import SqliteSubmissionRepository
-from hsf.runner.errors import ChecksNotDeclaredError, ConsentRequiredError
-from hsf.runner.service import EvaluationService
+from hsf.runner.errors import ChecksNotDeclaredError
+from hsf.runner.service import EvaluationService, ExecutionConsent
 from hsf.submission.capture import CapturePlan, SubmissionCapture
-
-#: Local-state key prefix recording that the learner consented to an adapter.
-CONSENT_KEY_PREFIX = "execution_consent:"
-_CONSENT_GRANTED = "granted"
 
 
 def _utc_now() -> str:
@@ -77,7 +72,6 @@ class PracticeService:
         capture: SubmissionCapture,
         submissions: SqliteSubmissionRepository,
         assignments: SqliteAssignmentRepository,
-        state: SqliteLocalStateRepository,
         *,
         clock: Callable[[], str] = _utc_now,
         new_id: Callable[[], str] = _new_submission_id,
@@ -87,7 +81,6 @@ class PracticeService:
         self._capture = capture
         self._submissions = submissions
         self._assignments = assignments
-        self._state = state
         self._clock = clock
         self._new_id = new_id
 
@@ -121,29 +114,26 @@ class PracticeService:
             requires_consent=target.requires_consent,
         )
 
-    def consent_granted(self, adapter: str) -> bool:
-        """Return whether the learner has already consented to run ``adapter``."""
-        return self._state.get(CONSENT_KEY_PREFIX + adapter) == _CONSENT_GRANTED
+    def consent_request(self) -> ExecutionConsent:
+        """Return the consent value required to run the active assignment's checks.
 
-    def grant_consent(self, adapter: str) -> None:
-        """Record one-time consent to run ``adapter``."""
-        self._state.set(CONSENT_KEY_PREFIX + adapter, _CONSENT_GRANTED)
-
-    def run_checks(self) -> CheckRunResult:
-        """Run the active assignment's declared checks and record their evidence.
-
-        Raises :class:`~hsf.runner.errors.ConsentRequiredError` when the challenge
-        requires consent that has not been granted, and
-        :class:`~hsf.runner.errors.ChecksNotDeclaredError` when it declares none.
+        Consent is per-run and scoped to the exact resolved checks: it is never
+        persisted and never inferred from a previous challenge, even one that
+        used the same adapter (M4.2).
         """
         view = self._progression.active()
-        target = self._evaluation.target(view.assignment)
-        if target.requires_consent and not self.consent_granted(target.adapter):
-            raise ConsentRequiredError(
-                f"Running the {target.adapter!r} checks executes workspace code on this machine. "
-                "This is not a hardened sandbox. Grant consent once with 'hsf test --yes'."
-            )
-        evidence = self._evaluation.run(view.assignment)
+        return self._evaluation.consent_request(view.assignment)
+
+    def run_checks(self, *, consent: ExecutionConsent) -> CheckRunResult:
+        """Run the active assignment's declared checks under ``consent``.
+
+        ``consent`` must authorize exactly this assignment's resolved checks; a
+        missing or mismatched value makes the evaluation service raise
+        :class:`~hsf.runner.errors.ConsentRequiredError`, so no caller can run
+        checks without an explicit, in-scope consent (M4.2).
+        """
+        view = self._progression.active()
+        evidence = self._evaluation.run(view.assignment, consent=consent)
         for item in evidence:
             self._submissions.add_evidence(item)
         return CheckRunResult(
@@ -192,7 +182,6 @@ class PracticeService:
 
 
 __all__ = [
-    "CONSENT_KEY_PREFIX",
     "CheckRunResult",
     "PracticeService",
     "PracticeTarget",

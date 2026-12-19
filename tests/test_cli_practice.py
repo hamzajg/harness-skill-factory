@@ -70,6 +70,30 @@ def test_cli_test_requires_consent_for_a_runner_challenge() -> None:
 
     assert result.exit_code == EXIT_CONSENT_REQUIRED
     assert "consent" in result.output.lower()
+    # Acceptance 8: the boundary is disclosed before anything runs.
+    assert "NOT a sandbox" in result.output
+
+
+def test_cli_test_discloses_the_boundary_before_running() -> None:
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    result = runner.invoke(app, ["test", "--yes"])
+
+    assert "About to execute challenge checks" in result.output
+    assert "NOT a sandbox" in result.output
+    assert "sources you trust" in result.output
+
+
+def test_cli_test_json_stdout_stays_machine_readable() -> None:
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    result = runner.invoke(app, ["test", "--yes", "--json"])
+
+    # The disclosure goes to stderr, so the JSON document on stdout parses cleanly.
+    json.loads(result.stdout)
+    assert "NOT a sandbox" in result.stderr
 
 
 def test_cli_test_runs_the_starter_and_reports_failure() -> None:

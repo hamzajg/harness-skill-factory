@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -87,3 +88,15 @@ def test_init_reports_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> 
     result = runner.invoke(app, ["init"])
 
     assert result.exit_code == EXIT_CONFIGURATION_ERROR
+
+
+def test_doctor_reports_the_execution_boundary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HSF_HOME", str(tmp_path / "home"))
+
+    result = runner.invoke(app, ["doctor", "--json"])
+
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert payload["execution"]["sandboxed"] is False
+    assert "PATH" in payload["execution"]["environment_allowlist"]
+    assert payload["execution"]["adapters"]

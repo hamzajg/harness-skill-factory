@@ -20,6 +20,7 @@ from hsf import __version__
 from hsf.application.errors import AssignmentError
 from hsf.application.practice import CheckRunResult, SubmissionResult
 from hsf.catalogue.errors import CatalogueError
+from hsf.catalogue.repository import ContentCatalogue
 from hsf.cli.challenge import challenge_app
 from hsf.cli.console import (
     EXIT_CHECK_FAILED,
@@ -40,7 +41,9 @@ from hsf.diagnostics import configure_logging
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import CheckEvidence
 from hsf.persistence.database import Database
+from hsf.runner.adapters import ENVIRONMENT_ALLOWLIST, default_registry
 from hsf.runner.errors import ConsentRequiredError, RunnerError
+from hsf.runner.service import ExecutionConsent
 from hsf.workspace.errors import WorkspaceError
 
 app = typer.Typer(
@@ -113,6 +116,85 @@ def _write_config(settings: Settings, *, force: bool) -> bool:
         return False
     settings.config_path.write_text(render_default_config(), encoding="utf-8")
     return True
+
+
+@app.command("doctor")
+def doctor(
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Report local setup and the execution trust boundary for challenge checks.
+
+    This is a read-only summary. It states the boundary plainly: HSF runs checks
+    as ordinary local subprocesses and does not sandbox them. It never claims
+    isolation that does not exist (ADR-003).
+    """
+    try:
+        settings = load_settings()
+    except ConfigurationError as exc:
+        fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
+
+    database = Database(settings.database_path)
+    database.apply_migrations()
+    health = database.health_check()
+
+    content_error: str | None = None
+    skills = 0
+    challenges = 0
+    try:
+        catalogue = ContentCatalogue.load(settings.content_root)
+    except CatalogueError as exc:
+        content_error = str(exc)
+    else:
+        skill_records = catalogue.list_skills()
+        skills = len(skill_records)
+        challenges = sum(len(catalogue.list_challenges(skill.id)) for skill in skill_records)
+
+    registry = default_registry()
+    adapters = [{"name": name, "available": registry.get(name).available()} for name in registry.names()]
+
+    execution = {
+        "sandboxed": False,
+        "adapters": adapters,
+        "environment_allowlist": list(ENVIRONMENT_ALLOWLIST),
+        "note": (
+            "Checks run as ordinary local subprocesses with your user's permissions; "
+            "HSF does not isolate CPU, memory, filesystem, or network access. "
+            "Only run challenge checks from sources you trust."
+        ),
+    }
+
+    if as_json:
+        emit_json(
+            {
+                "version": __version__,
+                "home": str(settings.home_dir),
+                "config": str(settings.config_path),
+                "database": {"path": str(settings.database_path), "ok": health.ok},
+                "content_root": str(settings.content_root),
+                "content_error": content_error,
+                "skills": skills,
+                "challenges": challenges,
+                "execution": execution,
+            }
+        )
+        return
+
+    typer.echo(f"HSF doctor (hsf {__version__})")
+    typer.echo(f"  Home:         {settings.home_dir}")
+    typer.echo(f"  Config:       {settings.config_path}")
+    typer.echo(f"  Database:     {settings.database_path} ({'ok' if health.ok else 'unhealthy'})")
+    typer.echo(f"  Content root: {settings.content_root}")
+    if content_error is not None:
+        typer.echo(f"  Content:      error: {content_error}")
+    else:
+        typer.echo(f"  Content:      {skills} skill(s), {challenges} challenge(s)")
+    typer.secho("  Execution boundary (checks are NOT sandboxed):", fg=typer.colors.YELLOW)
+    for entry in adapters:
+        typer.echo(f"    adapter {entry['name']}: {'available' if entry['available'] else 'unavailable'}")
+    typer.echo(f"    environment:  allowlist only ({', '.join(ENVIRONMENT_ALLOWLIST)})")
+    typer.echo("    Checks run as ordinary local subprocesses with your user's permissions.")
+    typer.echo("    HSF does not isolate CPU, memory, filesystem, or network access.")
+    typer.echo("    Only run challenge checks from sources you trust.")
 
 
 @app.command("continue")
@@ -271,20 +353,27 @@ def test(
             typer.echo(message)
         return
 
-    adapter = target.adapter
-    # ``has_checks`` guarantees a resolved adapter; this narrows the type for the checker.
-    assert adapter is not None
-    if target.requires_consent and not service.consent_granted(adapter):
-        if not yes:
-            fail(
-                f"Running the {adapter} checks executes workspace code on this machine and is not a "
-                "hardened sandbox. Re-run with 'hsf test --yes' to consent once.",
-                code=EXIT_CONSENT_REQUIRED,
-            )
-        service.grant_consent(adapter)
+    try:
+        consent = service.consent_request()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+    except RunnerError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+
+    # Disclose the trust boundary before anything executes. This is shown whether
+    # or not ``--yes`` is passed; it goes to stderr so machine-readable stdout stays clean.
+    _disclose_execution(consent)
+    if not yes:
+        fail(
+            f"Running the {consent.adapter} checks executes code on this machine and is not a "
+            "hardened sandbox. Re-run with 'hsf test --yes' to consent to this run.",
+            code=EXIT_CONSENT_REQUIRED,
+        )
 
     try:
-        result = service.run_checks()
+        result = service.run_checks(consent=consent)
     except ConsentRequiredError as exc:
         fail(str(exc), code=EXIT_CONSENT_REQUIRED)
     except CatalogueError as exc:
@@ -307,6 +396,22 @@ def test(
         _print_checks(result)
 
     raise typer.Exit(code=_check_exit_code(result.evidence))
+
+
+def _disclose_execution(consent: ExecutionConsent) -> None:
+    """Print the execution trust boundary to stderr before any check runs.
+
+    HSF runs challenge checks as an ordinary local subprocess; it is not a
+    sandbox. State this plainly so consent is informed (ADR-003, M4.2).
+    """
+    typer.secho("About to execute challenge checks on this machine:", fg=typer.colors.YELLOW, err=True)
+    typer.echo(f"  {consent.describe()}", err=True)
+    typer.echo(
+        "  This runs as an ordinary local process with your user's permissions and is NOT a "
+        "sandbox: HSF does not isolate CPU, memory, filesystem, or network access.",
+        err=True,
+    )
+    typer.echo("  Only run challenges and checks from sources you trust.", err=True)
 
 
 def _print_checks(result: CheckRunResult) -> None:

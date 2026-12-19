@@ -30,7 +30,7 @@ hsf continue
 - `challenge next` creates an assignment only after selection is resolved. Re-running it while an active assignment exists must not silently create another assignment; show the active assignment and require an explicit flag or action to move on.
 - `challenge show` prints a terminal summary of the active challenge.
 - `open` opens the locally rendered page or prints its exact location when browser opening is unavailable.
-- `test` invokes only declared, supported adapters. It must show the command/adapter and require explicit first-run consent where appropriate.
+- `test` invokes only declared, supported adapters. Before running, it discloses the adapter, the resolved checks, and that execution is an ordinary local subprocess with the learner's permissions that is not a sandbox. It requires explicit per-run consent, scoped to the challenge identity, content digest, check definition, and adapter; consent is never persisted and is never inferred from a previous challenge.
 - `submit` captures a new immutable attempt. It does not push to Git or any remote.
 - `review` evaluates the latest submission. AI evaluation requires configured credentials/provider and a clear consent step. Deterministic review must still work without AI.
 - `revise` reopens the current assignment workspace. It does not alter previous snapshots.

@@ -5,6 +5,7 @@ This document is the detailed command contract. See `docs/product/cli-experience
 | Command | Purpose | Side effect |
 |---|---|---|
 | `hsf init` | Initialize local HSF home/configuration | Creates local directories/database |
+| `hsf doctor` | Report local setup and the execution trust boundary | None |
 | `hsf skills list` | List validated skills | None |
 | `hsf skills show <id>` | Show skill details | None |
 | `hsf path use <id>` | Select current skill path | Updates local selection |
@@ -12,7 +13,7 @@ This document is the detailed command contract. See `docs/product/cli-experience
 | `hsf challenge next` | Resolve/create next assignment | Creates assignment/workspace if none active |
 | `hsf challenge show` | Show active challenge summary | None |
 | `hsf open` | Open challenge page | May start local server/open browser |
-| `hsf test` | Run declared checks | Executes approved adapter |
+| `hsf test` | Run declared checks after per-run consent | Executes the declared adapter |
 | `hsf submit` | Capture immutable attempt | Writes snapshot and metadata |
 | `hsf review` | Assess latest submission | Writes assessment |
 | `hsf revise` | Reopen assignment workspace | Updates assignment activity only |

@@ -18,7 +18,6 @@ from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, fail
 from hsf.config.settings import ConfigurationError, Settings, load_settings
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 from hsf.persistence.database import Database
-from hsf.persistence.state import SqliteLocalStateRepository
 from hsf.persistence.submissions import SqliteSubmissionRepository
 from hsf.presentation.renderer import ChallengeRenderer
 from hsf.runner.adapters import default_registry
@@ -91,7 +90,6 @@ def open_practice_service() -> PracticeService:
         SubmissionCapture(settings.workspace_root, FileSystemArtifactStore(settings.artifacts_root)),
         SqliteSubmissionRepository(database),
         SqliteAssignmentRepository(database),
-        SqliteLocalStateRepository(database),
     )
 
 

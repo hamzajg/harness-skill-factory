@@ -10,10 +10,18 @@ learner-authored checks run in place and the evidence is marked non-authoritativ
 Either way the checks run against a materialized, content-hashed copy of the
 workspace, and the copy's snapshot digest is recorded on the evidence so that a
 submission can only attach evidence produced from its exact captured bytes (M4.1).
+
+Execution requires a matching, per-run :class:`ExecutionConsent` (M4.2). Consent
+is enforced here rather than in the CLI, so no caller — a future MCP or REST
+surface included — can run checks without presenting a consent value that was
+built for this exact challenge, version, content digest, adapter, and check set.
+The challenge manifest cannot weaken this: ``requires_consent`` is reported as
+runtime policy and is always ``True`` regardless of what the content declares.
 """
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import tempfile
 import uuid
@@ -30,11 +38,13 @@ from hsf.domain.assignment import Assignment
 from hsf.domain.models import ChecksSource
 from hsf.domain.submission import CheckEvidence
 from hsf.runner.adapters import RunnerRegistry
-from hsf.runner.errors import ChecksNotDeclaredError, RunnerError
+from hsf.runner.errors import ChecksNotDeclaredError, ConsentRequiredError, RunnerError
 from hsf.workspace.paths import confine_to_root
 
 #: Fallback timeout when a challenge declares checks but no timeout.
 DEFAULT_TIMEOUT_SECONDS: Final = 120
+#: Version prefix for the digest of a resolved check definition.
+CHECKS_DIGEST_VERSION: Final = "hsf-checks-digest/1"
 
 
 def _utc_now() -> str:
@@ -45,17 +55,81 @@ def _new_evidence_id() -> str:
     return f"ev-{uuid.uuid4().hex}"
 
 
+def _hash_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+@dataclass(frozen=True)
+class ExecutionConsent:
+    """A learner's explicit approval to run one specific, resolved check set.
+
+    The fields are the narrow scope of consent. Because it is per-run, it is
+    never persisted and never inferred from a previous challenge, even if that
+    challenge used the same adapter. :meth:`matches` re-checks the scope against
+    the freshly resolved target so a changed challenge, version, content digest,
+    adapter, or check definition invalidates the consent.
+    """
+
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    adapter: str
+    checks_source: ChecksSource
+    checks: tuple[str, ...]
+    checks_digest: str
+
+    def matches(self, target: EvaluationTarget) -> bool:
+        """Return whether this consent authorizes exactly ``target``."""
+        return (
+            self.challenge_id == target.challenge_id
+            and self.challenge_version == target.challenge_version
+            and self.content_digest == target.content_digest
+            and self.adapter == target.adapter
+            and self.checks_source == target.checks_source
+            and self.checks == target.checks
+            and self.checks_digest == target.checks_digest
+        )
+
+    def describe(self) -> str:
+        """Return a one-line human summary of what will execute."""
+        source = "canonical challenge checks" if self.checks_source == "canonical" else "learner workspace checks"
+        return (
+            f"{self.adapter} will run {source} "
+            f"({len(self.checks)} file(s)) for challenge {self.challenge_id} "
+            f"v{self.challenge_version}."
+        )
+
+
 @dataclass(frozen=True)
 class EvaluationTarget:
     """What an assignment will execute, resolved before anything runs."""
 
     assignment_id: str
     challenge_id: str
+    challenge_version: str
+    content_digest: str
     adapter: str
     checks_source: ChecksSource
     checks: tuple[str, ...]
+    checks_digest: str
     timeout_seconds: int
     requires_consent: bool
+
+    def consent(self) -> ExecutionConsent:
+        """Return the consent value that would authorize this exact target."""
+        return ExecutionConsent(
+            challenge_id=self.challenge_id,
+            challenge_version=self.challenge_version,
+            content_digest=self.content_digest,
+            adapter=self.adapter,
+            checks_source=self.checks_source,
+            checks=self.checks,
+            checks_digest=self.checks_digest,
+        )
 
 
 class EvaluationService:
@@ -81,15 +155,39 @@ class EvaluationService:
         _, target = self._resolve(assignment)
         return target
 
-    def run(self, assignment: Assignment) -> tuple[CheckEvidence, ...]:
+    def consent_request(self, assignment: Assignment) -> ExecutionConsent:
+        """Return the consent value required to run ``assignment``'s checks."""
+        return self.target(assignment).consent()
+
+    def run(
+        self,
+        assignment: Assignment,
+        *,
+        consent: ExecutionConsent | None,
+    ) -> tuple[CheckEvidence, ...]:
         """Run the assignment's declared checks against a materialized snapshot.
 
-        The checks run against a verified copy of the workspace rather than the
-        live directory, and the copy's snapshot digest is recorded on the evidence
-        as ``workspace_digest``. A submission may therefore attach this evidence
-        only when its own captured digest matches (M4.1).
+        Execution requires an explicit ``consent`` value that matches the
+        resolved target; ``None`` or a value scoped to anything else raises
+        :class:`ConsentRequiredError`. The checks run against a verified copy of
+        the workspace rather than the live directory, and the copy's snapshot
+        digest is recorded on the evidence as ``workspace_digest``. A submission
+        may therefore attach this evidence only when its own captured digest
+        matches (M4.1).
         """
         record, target = self._resolve(assignment)
+        if consent is None:
+            raise ConsentRequiredError(
+                f"Running the {target.adapter!r} checks executes code on this machine and is not a "
+                "hardened sandbox. Re-run with 'hsf test --yes' to consent to this run."
+            )
+        if not consent.matches(target):
+            raise ConsentRequiredError(
+                "The supplied execution consent does not match the resolved checks "
+                f"for {target.challenge_id} v{target.challenge_version}. The challenge, version, "
+                "content, adapter, or check definition changed; consent again for the current definition."
+            )
+
         adapter = self._registry.get(target.adapter)
         workspace = self._workspace(assignment)
 
@@ -151,14 +249,20 @@ class EvaluationService:
             )
         self._registry.get(execution.adapter)
 
+        checks_source: ChecksSource = execution.checks_source or "canonical"
         target = EvaluationTarget(
             assignment_id=assignment.id,
             challenge_id=assignment.challenge_id,
+            challenge_version=assignment.challenge_version,
+            content_digest=record.content_digest,
             adapter=execution.adapter,
-            checks_source=execution.checks_source or "canonical",
+            checks_source=checks_source,
             checks=execution.checks,
+            checks_digest=_checks_digest(record, execution.checks, checks_source),
             timeout_seconds=execution.timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
-            requires_consent=bool(execution.requires_consent),
+            # Runtime policy: running checks always needs per-run consent. The
+            # challenge's own ``requires_consent`` cannot relax this.
+            requires_consent=True,
         )
         return record, target
 
@@ -167,6 +271,30 @@ class EvaluationService:
         if not workspace.is_dir():
             raise RunnerError(f"Workspace {workspace} does not exist yet. Provision it first with 'hsf open'.")
         return workspace
+
+
+def _checks_digest(record: ChallengeRecord, checks: tuple[str, ...], checks_source: ChecksSource) -> str:
+    """Return a digest over the resolved check definition.
+
+    For canonical checks the digest covers each check file's bytes, so editing a
+    canonical check invalidates any earlier consent. For learner workspace checks
+    only the declared relative paths are covered, because those files belong to
+    the learner and their contents are hashed later, as part of the workspace
+    snapshot.
+    """
+    hasher = hashlib.sha256()
+    hasher.update(f"{CHECKS_DIGEST_VERSION}\n".encode())
+    for relative in sorted(checks):
+        if checks_source == "canonical":
+            source = resolve_declared_file(
+                record.directory,
+                relative,
+                owner=f"Challenge {record.challenge.id!r} check",
+            )
+            hasher.update(f"{relative}\0{_hash_file(source)}\n".encode())
+        else:
+            hasher.update(f"{relative}\n".encode())
+    return hasher.hexdigest()
 
 
 def _materialize(record: ChallengeRecord, checks: tuple[str, ...], run_root: Path) -> None:
@@ -193,4 +321,10 @@ def _resolve_workspace_file(workspace: Path, relative: str) -> Path:
     return resolved
 
 
-__all__ = ["DEFAULT_TIMEOUT_SECONDS", "EvaluationService", "EvaluationTarget"]
+__all__ = [
+    "CHECKS_DIGEST_VERSION",
+    "DEFAULT_TIMEOUT_SECONDS",
+    "EvaluationService",
+    "EvaluationTarget",
+    "ExecutionConsent",
+]

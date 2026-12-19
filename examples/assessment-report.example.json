@@ -1,0 +1,46 @@
+{
+  "id": "assessment-example-001",
+  "submission_id": "submission-example-001",
+  "assignment_id": "assignment-example-001",
+  "challenge_id": "cs-fnd-002",
+  "challenge_version": "1.0.0",
+  "assessed_at": "2026-12-19T14:00:00Z",
+  "status": "partial",
+  "verdict": "needs_revision",
+  "evaluator": {
+    "deterministic_engine_version": "0.1.0",
+    "provider": null,
+    "model": null,
+    "prompt_version": null
+  },
+  "criteria": [
+    {
+      "criterion_id": "functional-correctness",
+      "status": "assessed",
+      "score": 3,
+      "summary": "The supplied test evidence passed for the required examples.",
+      "evidence_refs": ["test:linear-search-tests"]
+    },
+    {
+      "criterion_id": "complexity-analysis",
+      "status": "not_assessed",
+      "score": null,
+      "summary": "No explanation file was available in the captured submission.",
+      "evidence_refs": [],
+      "reason_not_assessed": "Required deliverable missing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding-001",
+      "severity": "medium",
+      "observation": "The required explanation.md file was not included.",
+      "interpretation": "The implementation may be correct, but the learner's complexity reasoning cannot be evaluated.",
+      "recommendation": "Add the required explanation and submit a new attempt.",
+      "evidence_refs": ["submission:file-manifest"]
+    }
+  ],
+  "limitations": [
+    "Illustrative example only; no real learner code or test run was evaluated."
+  ]
+}

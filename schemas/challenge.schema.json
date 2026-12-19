@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harness-skill-factory.dev/schemas/challenge.schema.json",
+  "title": "HSF Challenge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "title",
+    "summary",
+    "skill_id",
+    "sequence",
+    "difficulty",
+    "estimated_minutes",
+    "type",
+    "objectives",
+    "competencies",
+    "practice_modes",
+    "deliverables",
+    "assessment"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "skill_id": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "difficulty": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5"
+      ]
+    },
+    "estimated_minutes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "type": {
+      "enum": [
+        "analysis",
+        "code",
+        "debugging",
+        "design",
+        "experiment",
+        "security-lab",
+        "architecture"
+      ]
+    },
+    "objectives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "competencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dimensions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "knowledge",
+                "implementation",
+                "application",
+                "judgment"
+              ]
+            },
+            "minItems": 1
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "practice_modes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "pure-craft",
+          "ai-mentor",
+          "engineering-review"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "ai_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "implementation_generation": {
+          "enum": [
+            "forbidden",
+            "allowed",
+            "not-applicable"
+          ]
+        },
+        "hint_level": {
+          "enum": [
+            "none",
+            "conceptual",
+            "graduated",
+            "solution-allowed"
+          ]
+        },
+        "external_context_transfer_requires_consent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "deliverables": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description",
+          "required"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "manual",
+            "adapter"
+          ]
+        },
+        "adapter": {
+          "type": "string"
+        },
+        "entrypoint": {
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "requires_consent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rubric"
+      ],
+      "properties": {
+        "rubric": {
+          "type": "string"
+        },
+        "automated_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pass_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "pass_required_for_completion": {
+          "type": "boolean"
+        }
+      }
+    },
+    "progression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unlock_policy": {
+          "enum": [
+            "attempted",
+            "completed",
+            "passed"
+          ]
+        },
+        "allow_skip": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

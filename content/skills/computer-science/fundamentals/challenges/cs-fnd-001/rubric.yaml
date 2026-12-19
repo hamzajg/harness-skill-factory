@@ -1,0 +1,27 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major conceptual gaps
+    2: Partially correct with important omissions
+    3: Meets the stated expectation
+    4: Strong analysis with precise assumptions and useful nuance
+criteria:
+  - id: time-complexity
+    title: Time complexity
+    weight: 0.35
+    expectation: Correctly classifies growth and justifies dominant operations for all three fragments.
+  - id: case-analysis
+    title: Case analysis
+    weight: 0.20
+    expectation: Explains relevant best/worst-case behaviour, including Fragment A early return.
+  - id: space-complexity
+    title: Space complexity
+    weight: 0.25
+    expectation: Distinguishes auxiliary storage from output storage, particularly for Fragment C.
+  - id: reasoning
+    title: Technical reasoning
+    weight: 0.20
+    expectation: States assumptions and explains reasoning rather than listing complexity labels.

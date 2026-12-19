@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harness-skill-factory.dev/schemas/assignment.schema.json",
+  "title": "HSF Assignment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "profile_id",
+    "skill_id",
+    "challenge_id",
+    "challenge_version",
+    "content_digest",
+    "practice_mode",
+    "status",
+    "created_at",
+    "workspace"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "profile_id": {
+      "type": "string"
+    },
+    "skill_id": {
+      "type": "string"
+    },
+    "challenge_id": {
+      "type": "string"
+    },
+    "challenge_version": {
+      "type": "string"
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "practice_mode": {
+      "enum": [
+        "pure-craft",
+        "ai-mentor",
+        "engineering-review"
+      ]
+    },
+    "status": {
+      "enum": [
+        "created",
+        "in_progress",
+        "submitted",
+        "reviewed",
+        "completed",
+        "abandoned"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "active_submission_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "action",
+          "timestamp"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "continue",
+              "skip",
+              "revisit",
+              "abandon"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

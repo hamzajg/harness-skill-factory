@@ -1,0 +1,52 @@
+id: cs-fnd-003
+version: 1.0.0
+title: Choose the Right Data Structure
+summary: Compare data-structure options for a workload and defend a selection against explicit constraints.
+skill_id: computer-science/fundamentals
+sequence: 3
+difficulty: L3
+estimated_minutes: 50
+type: design
+objectives:
+  - Translate workload requirements into data-structure operation needs.
+  - Compare lookup, insertion, deletion, ordering, and memory trade-offs.
+  - State assumptions and explain when the recommendation would change.
+competencies:
+  - id: data-structure-selection
+    dimensions: [knowledge, application, judgment]
+    weight: 1.0
+prerequisites: [cs-fnd-001, cs-fnd-002]
+constraints:
+  - Do not choose a structure based only on average-case lookup complexity.
+  - Account for ordering, update frequency, memory, and expected workload size.
+  - Distinguish theoretical complexity from practical constant factors.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: decision-record
+    description: Create decision.md comparing at least three plausible data structures and recommending one.
+    required: true
+    path: decision.md
+    format: markdown
+  - id: assumptions
+    description: List workload assumptions and identify conditions that would change the recommendation.
+    required: true
+    path: assumptions.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [arrays, linked-lists, hash-tables, data-structures, trade-offs]

@@ -1,0 +1,35 @@
+# CLI command specification
+
+This document is the detailed command contract. See `docs/product/cli-experience.md` for the workflow overview.
+
+| Command | Purpose | Side effect |
+|---|---|---|
+| `hsf init` | Initialize local HSF home/configuration | Creates local directories/database |
+| `hsf skills list` | List validated skills | None |
+| `hsf skills show <id>` | Show skill details | None |
+| `hsf path use <id>` | Select current skill path | Updates local selection |
+| `hsf path status` | Show path and learner state | None |
+| `hsf challenge next` | Resolve/create next assignment | Creates assignment/workspace if none active |
+| `hsf challenge show` | Show active challenge summary | None |
+| `hsf open` | Open challenge page | May start local server/open browser |
+| `hsf test` | Run declared checks | Executes approved adapter |
+| `hsf submit` | Capture immutable attempt | Writes snapshot and metadata |
+| `hsf review` | Assess latest submission | Writes assessment |
+| `hsf revise` | Reopen assignment workspace | Updates assignment activity only |
+| `hsf continue` | Record continue/skip/revisit decision | Updates progression decision |
+| `hsf history` | List assignments, attempts, assessments | None |
+| `hsf report [id]` | Display/export assessment | None or writes requested export |
+| `hsf mentor` | Ask policy-compliant mentor | Sends authorized context to configured model |
+| `hsf hint` | Request graduated hint | Sends authorized context to configured model |
+
+## Error semantics
+
+Use distinct, actionable errors for unknown skill/challenge, invalid content, unmet prerequisites, active assignment, missing runtime, unsupported adapter, user-declined execution, test failure, snapshot failure, AI unavailable, AI consent declined, and corrupt local state.
+
+## Output contract
+
+Human-readable output is default. `--json` must return stable machine-readable objects and send diagnostics to stderr. Do not make scripts parse decorative terminal formatting.
+
+## Active assignment rule
+
+Only one active assignment per local profile is required in the first version. `challenge next` returns the active assignment if it exists. Moving to another challenge requires `continue` or an explicit abandon action. This prevents accidental loss of learner context.

@@ -1,0 +1,61 @@
+id: cs-fnd-002
+version: 1.0.0
+title: Implement Linear Search
+summary: Implement a predictable linear-search function, validate its edge cases, and explain its complexity.
+skill_id: computer-science/fundamentals
+sequence: 2
+difficulty: L2
+estimated_minutes: 45
+type: code
+objectives:
+  - Implement a linear scan that returns the index of the first matching value.
+  - Handle empty input and missing targets correctly.
+  - Validate behaviour with automated tests and explain complexity.
+competencies:
+  - id: algorithm-implementation
+    dimensions: [knowledge, implementation, application]
+    weight: 0.7
+  - id: algorithm-analysis
+    dimensions: [knowledge, application]
+    weight: 0.3
+prerequisites: [cs-fnd-001]
+constraints:
+  - Preserve the function signature in starter/solution.py.
+  - Do not use list.index(), membership search, or another built-in search operation.
+  - Return the first matching index, not merely true/false.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Complete the linear_search function in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain correctness, best/worst-case time complexity, and auxiliary space in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/solution.py
+  - tests/test_solution.py
+execution:
+  mode: adapter
+  adapter: python-pytest
+  entrypoint: tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [linear-search-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [linear-search, arrays, python, unit-testing]

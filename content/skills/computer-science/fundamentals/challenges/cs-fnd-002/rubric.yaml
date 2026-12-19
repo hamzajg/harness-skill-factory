@@ -1,0 +1,27 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; important edge cases or explanation missing
+    3: Meets the stated expectation
+    4: Clear, robust implementation and precise explanation
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    weight: 0.35
+    expectation: Returns the first matching index and -1 when absent, including empty input.
+  - id: implementation-constraints
+    title: Algorithm implementation
+    weight: 0.20
+    expectation: Uses a linear scan and does not rely on built-in search operations or mutate input.
+  - id: complexity-analysis
+    title: Complexity analysis
+    weight: 0.25
+    expectation: Correctly explains best/worst-case time and auxiliary space.
+  - id: testing-and-explanation
+    title: Testing and explanation
+    weight: 0.20
+    expectation: Uses relevant tests and provides a clear correctness explanation.

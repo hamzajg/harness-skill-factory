@@ -1,0 +1,302 @@
+{
+  "name": "harness-skill-factory-seed",
+  "created": "2026-12-19",
+  "file_count": 59,
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "bd5f5fd3ebb3ff3e70a674d50809a12e33135db96c52fada144a0ee6d46bcfff",
+      "size_bytes": 350
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "b88ccca83d005bd029f6043b6851d428bca5632f138385a1b85b829b212c1462",
+      "size_bytes": 2981
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "cd671bb0b1cf786c98baf08fd280b17323ed9a7fb41e956e74cffc04e33a8053",
+      "size_bytes": 2964
+    },
+    {
+      "path": "CLAUDE.md",
+      "sha256": "c83688dc126c1b8732bc090119c8b20b903ac8ffce13bbc273a7626c8a9c3ce9",
+      "size_bytes": 573
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "002097fc9f605e523d7e8b787fa00e680e84c208186cb0a3997c7b32441f2341",
+      "size_bytes": 1803
+    },
+    {
+      "path": "PRINCIPLES.md",
+      "sha256": "53d22d7801ba76a119186df0e414f1fa10f8fdf0078aa139aceb92ae22db71a1",
+      "size_bytes": 2897
+    },
+    {
+      "path": "README.md",
+      "sha256": "ac02899a51dd6a5db61fcce10ba38cbd57a35eb009a694cbd52c2592a940a627",
+      "size_bytes": 4411
+    },
+    {
+      "path": "ROADMAP.md",
+      "sha256": "d4d392769813b0bf6158250439815aaed6e9a5a8ba8c0fd5826c0ea9684527d5",
+      "size_bytes": 3517
+    },
+    {
+      "path": "VISION.md",
+      "sha256": "a7bc632063eae37d0c9dbbe6ffae9798b30e8ada5955eb1daaa398950f42ca33",
+      "size_bytes": 2811
+    },
+    {
+      "path": "content/README.md",
+      "sha256": "466b1022ab4025c007de9b604ccd5de1400efddf3bd591f32cbed13a2f09a963",
+      "size_bytes": 456
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-001/challenge.yaml",
+      "sha256": "49564bed05d2e855727dc73229386442f4e9bc3a3b78c06d81e3748761356ba0",
+      "size_bytes": 1633
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-001/problem.md",
+      "sha256": "85858d36f4b79adc6cdc61ad0b68c285ec30b05dfc3e9e8ad4ec0db285685f36",
+      "size_bytes": 1763
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-001/rubric.yaml",
+      "sha256": "186f601e211223c534b8de0173b9e3cf409bff6cde1164aab63745bdfc8eb3e8",
+      "size_bytes": 955
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/challenge.yaml",
+      "sha256": "ec180b47a56e413a070b92b920eb9e910f9dea21a18f930c779c0348e2bce524",
+      "size_bytes": 1973
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/problem.md",
+      "sha256": "51dde4dcb9d012226c292f76a6f2bb0a8b13445ca55407d80800816ee36cc5b5",
+      "size_bytes": 1466
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/rubric.yaml",
+      "sha256": "4f9addd27e9e86b2724bc389b830b99b2fb593103612489c10c368bd0cf4b3af",
+      "size_bytes": 1002
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/starter/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/starter/solution.py",
+      "sha256": "27fc63e160113d5bd1b7db35b6a67f4d52016fa2e80a4006158a142552befa44",
+      "size_bytes": 184
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-002/tests/test_solution.py",
+      "sha256": "afc65edbf651facdeed81aa025436dd2d3182347b5725ef14e7762a87a306e3c",
+      "size_bytes": 591
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-003/challenge.yaml",
+      "sha256": "70e431adbc100a2f40193d7ed1131ec344fb57a13c95a6978e015d40cc794987",
+      "size_bytes": 1802
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-003/problem.md",
+      "sha256": "6b5ce005ad80b8abcdc54c4a13fd226549cca56b843f3132f9d12ac8a5de88aa",
+      "size_bytes": 1737
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/challenges/cs-fnd-003/rubric.yaml",
+      "sha256": "28bfc270ea3f0d4309286323f4ecdd32bb0ddd6b10b30a16d787e7003e029a6f",
+      "size_bytes": 756
+    },
+    {
+      "path": "content/skills/computer-science/fundamentals/skill.yaml",
+      "sha256": "4aa0e586bfb6e92a83924391779a40a0aeb367d6f0c6dc6fac28a7287bf131c6",
+      "size_bytes": 1482
+    },
+    {
+      "path": "docs/GLOSSARY.md",
+      "sha256": "faab20895c03752064f2da459a0f30018d414a76fc614fd8e20615e027644b9a",
+      "size_bytes": 1046
+    },
+    {
+      "path": "docs/START-HERE.md",
+      "sha256": "1170d0196be9a20692097b4ed8f80ca897cdc7af0f8f51f746ab6cec1fb74ea0",
+      "size_bytes": 1230
+    },
+    {
+      "path": "docs/architecture/architecture-overview.md",
+      "sha256": "670d13c4def226c4ff660863584a2dbee099c8a03c72bdce98a1888b006402a0",
+      "size_bytes": 1962
+    },
+    {
+      "path": "docs/architecture/assessment-architecture.md",
+      "sha256": "a573a348542f515fce14b64030b1d92703a4d4db24c6aa95e195601e63fc3e83",
+      "size_bytes": 2637
+    },
+    {
+      "path": "docs/architecture/content-distribution.md",
+      "sha256": "781e235b6cf4f5ee5c456ab5108a5e07188c2492c4e713956c3c8f1fd3a80f38",
+      "size_bytes": 1441
+    },
+    {
+      "path": "docs/architecture/module-boundaries.md",
+      "sha256": "e1d5d1c9961b2e63927d4817d750208e0d31195dc081210346905040f8d8e97e",
+      "size_bytes": 2541
+    },
+    {
+      "path": "docs/cli/command-specification.md",
+      "sha256": "1a4799d4be707c0d7df823ebf6a72b605cbcbb1e9722047a24a193980cbc3b08",
+      "size_bytes": 2274
+    },
+    {
+      "path": "docs/content-authoring.md",
+      "sha256": "dbd2283c05fea801f98d6c6eebef7b9577ca1d025f1a4a1db48c2d5409a5173b",
+      "size_bytes": 1756
+    },
+    {
+      "path": "docs/decisions/ADR-001-initial-architecture.md",
+      "sha256": "8087cad985c4f982cf217225d999e9bb5d1f56403d700a183de571dc9d951711",
+      "size_bytes": 1695
+    },
+    {
+      "path": "docs/decisions/ADR-002-curated-challenge-content.md",
+      "sha256": "c6b3f5cace35b25deb92f97f58a692a0732172b67cfba2c5dda2d2cea2b1ae5a",
+      "size_bytes": 976
+    },
+    {
+      "path": "docs/decisions/ADR-003-execution-boundaries.md",
+      "sha256": "4f93de70d90bd477339b2b0a183ec1d5e68224f8a5ee9b78b2cc3d6b32811902",
+      "size_bytes": 1040
+    },
+    {
+      "path": "docs/domain/assessment-model.md",
+      "sha256": "668605779d5535103fa619d2d8df874b6aa3a363bec721d4f5591cebc8ae542f",
+      "size_bytes": 881
+    },
+    {
+      "path": "docs/domain/assignment-model.md",
+      "sha256": "fd12513adff7955f2186ad939a74dbbc28dd5be11d3103a76849729de5ac7854",
+      "size_bytes": 990
+    },
+    {
+      "path": "docs/domain/challenge-model.md",
+      "sha256": "aca2248319ef3826bf9650b8ef98cd53669aa7bb0375a66e7b61a0065b83971e",
+      "size_bytes": 1582
+    },
+    {
+      "path": "docs/domain/competency-model.md",
+      "sha256": "e7931039ed9b9b446a28e497ba1cf28a8863da27d1f56384b00cc0c4727fe469",
+      "size_bytes": 1685
+    },
+    {
+      "path": "docs/domain/progression-model.md",
+      "sha256": "9909aabd4a4246c87d6ab8cbd34757dd2cfe1b38eae739da64f0868c48f315ba",
+      "size_bytes": 1156
+    },
+    {
+      "path": "docs/domain/skill-model.md",
+      "sha256": "022cdc0eb3baa1c6bd5661612e93f40a0e097823964b1297341df2a7b7696c05",
+      "size_bytes": 1081
+    },
+    {
+      "path": "docs/domain/submission-model.md",
+      "sha256": "2acad6feccb46bf28e9a3ba2b30aacf7cb018c7a71723db33930a48583ac59df",
+      "size_bytes": 947
+    },
+    {
+      "path": "docs/product/cli-experience.md",
+      "sha256": "05e948eee4f545a46daec8eb751d67500069f97b8822b7556eacc86c7432de93",
+      "size_bytes": 3070
+    },
+    {
+      "path": "docs/product/product-scope.md",
+      "sha256": "cc8cac2d1b8fd7c57d56cf6f7f45fc95e6bc1f8820c457ad22d6c5fe972f3fbe",
+      "size_bytes": 2748
+    },
+    {
+      "path": "docs/product/user-journey.md",
+      "sha256": "06623e6f9510ad26073ce003d68961b92152dad9c51fede894ba400b867da9e6",
+      "size_bytes": 2382
+    },
+    {
+      "path": "examples/assessment-report.example.json",
+      "sha256": "4ea214beeb3c8c2931d5b7d5379029335cf2dd3da3d505361ecdb03d2c601f53",
+      "size_bytes": 1486
+    },
+    {
+      "path": "implementation/README.md",
+      "sha256": "845d9e2e139c35c8630691cb013b93c7f93e45c2fbacf0d4a74dc865d1b433b6",
+      "size_bytes": 401
+    },
+    {
+      "path": "implementation/prompts/00-bootstrap.md",
+      "sha256": "0deb5f510fd4dffb8c4eaccb1968bb801192b062959ccb2ff16ce1da86f40c5a",
+      "size_bytes": 1905
+    },
+    {
+      "path": "implementation/prompts/01-project-foundation.md",
+      "sha256": "b138e61466f06b9332c993bd836df98eb9825240917ea824fa27d7310d7a8a7b",
+      "size_bytes": 1256
+    },
+    {
+      "path": "implementation/prompts/02-content-catalogue.md",
+      "sha256": "4f4cc080c31a449e277bc65b15391533d4f703883044fe2ccc7a6590578446c2",
+      "size_bytes": 1177
+    },
+    {
+      "path": "implementation/prompts/03-challenge-engine.md",
+      "sha256": "df8ef8c2249a55a75dbeda0a02da4015ef4654dc29b692e627bf80855b3d8327",
+      "size_bytes": 1249
+    },
+    {
+      "path": "implementation/prompts/04-practice-workspace.md",
+      "sha256": "26f2f4e3f395cfeb20de2a58324bdee0d5e0c8010da18f6abda7c9bb0d70ef20",
+      "size_bytes": 1334
+    },
+    {
+      "path": "implementation/prompts/05-assessment-engine.md",
+      "sha256": "e821b5d258797657c69d8aa21ceb17a37f3d50dba19ab273a7a1ec9912ec3984",
+      "size_bytes": 1714
+    },
+    {
+      "path": "implementation/prompts/06-ai-integration.md",
+      "sha256": "c75ada36a6004e6ecac8c1bcb78dc5f765e047571d2688550606abcf9c213a53",
+      "size_bytes": 1632
+    },
+    {
+      "path": "implementation/prompts/07-end-to-end-hardening.md",
+      "sha256": "9fa5722d85d904afc7f1bb7870d8d264d87f3dc20531a1aa8109231250cd5e39",
+      "size_bytes": 1325
+    },
+    {
+      "path": "schemas/assessment.schema.json",
+      "sha256": "02a13b62b99f33a1fc60178ab44de5bdd05d06d04233e54e8ba11aff73d48210",
+      "size_bytes": 3885
+    },
+    {
+      "path": "schemas/assignment.schema.json",
+      "sha256": "7ae66f48921952fd1b68133be5483f3c65a7903e9cab33c5f14d99a13dd3f162",
+      "size_bytes": 1924
+    },
+    {
+      "path": "schemas/challenge.schema.json",
+      "sha256": "e0478b8e4e936ca971452c7b7abf35f9cd1ac9151255089bf917035363b82d91",
+      "size_bytes": 5434
+    },
+    {
+      "path": "schemas/skill.schema.json",
+      "sha256": "15ddff700bfa09b22e205116c0dd7ea51968efc4be5bf09409d7a0d67ba56d69",
+      "size_bytes": 2989
+    },
+    {
+      "path": "schemas/submission.schema.json",
+      "sha256": "80812207ae94ef2601e5f9f519899f0e1757bdc56498787a40cf488d322239ac",
+      "size_bytes": 1917
+    }
+  ]
+}

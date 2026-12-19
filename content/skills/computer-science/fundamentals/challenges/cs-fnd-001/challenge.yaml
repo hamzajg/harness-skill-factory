@@ -1,0 +1,52 @@
+id: cs-fnd-001
+version: 1.0.0
+title: Complexity Detective
+summary: Analyse the time and space complexity of a small set of algorithms and justify your reasoning.
+skill_id: computer-science/fundamentals
+sequence: 1
+difficulty: L2
+estimated_minutes: 35
+type: analysis
+objectives:
+  - Identify the dominant operation in a simple algorithm.
+  - Express time complexity using Big O notation and explain the growth rate.
+  - Distinguish auxiliary space from input storage.
+  - Justify the analysis rather than guessing a complexity label.
+competencies:
+  - id: algorithm-analysis
+    dimensions: [knowledge, application, judgment]
+    weight: 1.0
+prerequisites: []
+constraints:
+  - Do not benchmark the code as a substitute for asymptotic analysis.
+  - State assumptions about input size and operation cost.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: analysis
+    description: Complete analysis.md with complexity classification and justification for each snippet.
+    required: true
+    path: analysis.md
+    format: markdown
+  - id: reflection
+    description: Briefly describe one common mistake you avoided and why.
+    required: true
+    path: reflection.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [big-o, time-complexity, space-complexity]

@@ -1,0 +1,32 @@
+# Local learner state and workspaces
+.hsf/
+.hsf-data/
+.assignments/
+workspace/
+workspaces/
+submissions/
+reports/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Runtime / build artefacts
+node_modules/
+dist/
+build/
+coverage/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

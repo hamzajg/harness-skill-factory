@@ -15,7 +15,6 @@ objectives:
 competencies:
   - id: algorithm-analysis
     dimensions: [knowledge, application, judgment]
-    weight: 1.0
 prerequisites: []
 constraints:
   - Do not benchmark the code as a substitute for asymptotic analysis.

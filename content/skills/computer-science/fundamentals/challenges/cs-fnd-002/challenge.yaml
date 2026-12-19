@@ -14,10 +14,8 @@ objectives:
 competencies:
   - id: algorithm-implementation
     dimensions: [knowledge, implementation, application]
-    weight: 0.7
   - id: algorithm-analysis
     dimensions: [knowledge, application]
-    weight: 0.3
 prerequisites: [cs-fnd-001]
 constraints:
   - Preserve the function signature in starter/solution.py.
@@ -44,10 +42,13 @@ assets:
   - problem.md
   - starter/solution.py
   - tests/test_solution.py
+  - pytest.ini
 execution:
   mode: adapter
   adapter: python-pytest
-  entrypoint: tests/test_solution.py
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
   timeout_seconds: 30
   requires_consent: true
 assessment:

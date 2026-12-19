@@ -5,17 +5,21 @@ scale:
 criteria:
   - id: workload-analysis
     title: Workload analysis
+    competency_id: data-structure-selection
     weight: 0.25
     expectation: Converts the scenario into explicit operation and constraint requirements.
   - id: comparison
     title: Data-structure comparison
+    competency_id: data-structure-selection
     weight: 0.25
     expectation: Compares at least three plausible options across relevant operations and memory.
   - id: recommendation
     title: Recommendation quality
+    competency_id: data-structure-selection
     weight: 0.30
     expectation: Provides a defensible recommendation, including ordering and lookup requirements.
   - id: assumptions-and-tradeoffs
     title: Assumptions and trade-offs
+    competency_id: data-structure-selection
     weight: 0.20
     expectation: States assumptions, operational costs, and conditions that would change the recommendation.

@@ -16,6 +16,14 @@
 
 A challenge must have one coherent core learning objective, bounded scope, understandable wording, a defined completion condition, and an assessment rubric aligned to the objectives. Avoid trick questions, hidden requirements, ambiguous grading, and criteria that reward stylistic preference without explanation.
 
+## Checks and weighting
+
+- Author deterministic checks under the challenge and declare them in `execution.checks` with `checks_source: canonical`. Tests are evaluated from the canonical copy, so weakening the learner's workspace copy cannot improve a result.
+- List a check in `assets` as well only when the learner needs a local copy to read or run. Never rely on the workspace copy as the scored check.
+- Prefer a root-pinned test configuration (for example a `pytest.ini` with `pythonpath = .`) so the declared check command behaves the same from any working directory and under the runner adapter.
+- Declare each challenge competency by `id` and `dimensions` only. Put all weighting in the rubric: every criterion names its `competency_id` and its `weight`, and the weights sum to `1.0`.
+- A pass threshold, if declared, is a value on the rubric scale compared against the weighted mean of the assessed criteria.
+
 ## Difficulty
 
 - L1 Foundation: one concept, guided, low ambiguity.

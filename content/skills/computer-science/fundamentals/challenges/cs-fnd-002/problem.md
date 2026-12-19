@@ -36,4 +36,18 @@ Create `explanation.md` and explain:
 
 ## Running the sample tests
 
-From the challenge workspace, run the documented Python test command after reviewing it. HSF's future `hsf test` command will use the named `python-pytest` adapter. The initial runner is local execution, not a hardened sandbox; run only content you trust.
+From the challenge workspace root, run:
+
+```bash
+python -m pytest -q
+```
+
+`pytest.ini` pins the root and test paths, so the same command works from any
+working directory. `tests/test_solution.py` is copied into your workspace so you
+can read and run it, but the deterministic check that scores your submission is
+executed from the canonical copy in the content catalogue, not from your
+workspace. Editing or deleting your local copy does not change the check result.
+
+HSF's future `hsf test` command will use the named `python-pytest` adapter. The
+initial runner is local execution, not a hardened sandbox; run only content you
+trust.

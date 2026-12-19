@@ -16,7 +16,7 @@ Resolves the selected path, challenge prerequisites, eligibility, ordering, and 
 
 ## Assignment and workspace
 
-Creates assignments and isolated working directories, copies declared starter materials, tracks lifecycle, and prevents workspace modifications from changing canonical content. Workspace paths must be normalized and confined to the configured root.
+Creates assignments and isolated working directories, copies declared starter materials, tracks lifecycle, and prevents workspace modifications from changing canonical content. Workspace paths must be normalized and confined to the configured root. Copied check files are convenience copies for the learner and do not become canonical.
 
 ## Submission capture
 
@@ -24,7 +24,7 @@ Creates immutable snapshots. Captures assignment ID, challenge version/digest, t
 
 ## Deterministic evaluation
 
-Runs supported test adapters and records pass/fail/not-run/error results. Adapter invocation uses argument arrays, fixed working directories, timeouts, and bounded output. It does not accept arbitrary shell fragments from content metadata.
+Runs supported test adapters and records pass/fail/not-run/error results. Adapter invocation uses argument arrays, fixed working directories, timeouts, and bounded output. It does not accept arbitrary shell fragments from content metadata, and it executes the challenge's canonical `execution.checks` materialized from the read-only catalogue. A workspace copy of a check file is never authoritative, because the learner can edit it.
 
 ## Assessment
 

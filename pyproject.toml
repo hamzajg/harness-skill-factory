@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "harness-skill-factory"
+version = "0.1.0"
+description = "Local-first engineering practice CLI: curated challenges, deterministic checks, evidence-based assessment."
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["engineering-practice", "skills", "cli", "assessment"]
+classifiers = [
+  "Private :: Do Not Upload",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  "typer>=0.15",
+  "pydantic>=2.9",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "ruff>=0.8",
+  "mypy>=1.13",
+]
+
+[project.scripts]
+hsf = "hsf.cli.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hsf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+# Canonical challenge content is read-only learning material, not application
+# source. Never let the formatter or linter rewrite it.
+extend-exclude = ["content"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/hsf", "tests"]
+warn_unused_configs = true

@@ -19,6 +19,10 @@ Once an assignment is created, it references its original challenge version and 
 
 Assets must be declared by relative path. The catalogue loader rejects absolute paths, traversal segments, symlinks escaping the catalogue root, and undeclared file references. Large binary assets should be avoided in the initial catalogue.
 
+## Check resolution
+
+`execution.checks` paths are resolved relative to the challenge directory inside the catalogue, using the same rejection rules as assets. If a declared check path does not exist in the catalogue the challenge is invalid, even when an identically named file exists in the learner workspace. The content digest covers the canonical checks, so a digest change is detectable when a maintainer edits them.
+
 ## Future remote catalogue
 
 A future hosted catalogue may distribute signed, versioned content bundles. The first release needs only a local Git checkout and should not implement a package registry.

@@ -26,6 +26,20 @@ Examples include syntax/language katas, algorithmic problems, runtime investigat
 
 The challenge manifest and assets are canonical. An AI prompt may be generated from them for a specific capability, but it is never the only representation of the challenge. The prompt cannot silently add objectives, change criteria, or alter the problem.
 
+## Canonical checks versus learner assets
+
+`assets` lists the files copied into a learner workspace for convenience. A file listed in `assets` is a copy; it is never the authority for deterministic evidence.
+
+`execution.checks` lists the canonical check files, resolved from the read-only content catalogue. When `execution.checks_source` is `canonical`, the evaluation service materializes those files from the catalogue into a pristine location and runs them against the learner's workspace code. A workspace copy that has been edited, replaced, or deleted therefore cannot change the check result.
+
+`checks_source: workspace` declares that the check files are learner-authored. Such evidence is recorded and may be shown to the learner, but it cannot satisfy the deterministic pass gate, because a learner can trivially weaken their own checks. Use it only for reflection or self-review evidence.
+
+A file may legitimately appear in both `assets` and `execution.checks`: the learner receives a copy to read and run locally, while the evaluation service still executes the canonical original.
+
+## Competency weighting
+
+A challenge declares which competencies it evidences (`id` and `dimensions`). It does not declare how much each one is worth. Weighting lives in exactly one place: the rubric linked by `assessment.rubric`. Each rubric criterion declares a `weight` and a `competency_id`. A competency's share of a challenge is derived by summing the weights of the criteria that reference it, so the challenge and rubric levels cannot disagree.
+
 ## Variants
 
 A variant is allowed only when it preserves the parent challenge's competency targets, intended difficulty, and assessment semantics. Record a stable variant ID and seed/configuration when generated. A completely new learning objective is a new challenge and requires content review.

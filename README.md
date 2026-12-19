@@ -27,7 +27,7 @@ The initial product is a local-first CLI practice environment. It selects a cura
 - Three example challenges, including a Python implementation exercise with starter code and tests.
 - Small, milestone-oriented implementation prompts for Codex, Claude Code, or another coding agent.
 
-This is a **specification and content seed**, not an implemented CLI application. The implementation technology is intentionally not hard-coded in this seed. The first implementation milestone must propose and record the stack before creating the application.
+This began as a **specification and content seed**. The implementation stack is now recorded in [`docs/decisions/ADR-006-implementation-stack.md`](docs/decisions/ADR-006-implementation-stack.md) (Python core; the web surface is deferred), and the M0 foundation described below exists. The CLI's catalogue, challenge engine, workspace, runner, assessment, and AI capabilities are not implemented yet.
 
 ## Start here
 
@@ -41,9 +41,28 @@ This is a **specification and content seed**, not an implemented CLI application
 ## Repository status
 
 - Product direction: defined for the initial CLI experience.
-- Domain and content contracts: proposed in this seed and expected to evolve through reviewed changes.
-- CLI implementation: not yet implemented.
+- Domain and content contracts: proposed and expected to evolve through reviewed changes.
+- CLI implementation: M0 foundation only — project layout, configuration and HSF home resolution, structured logging with secret redaction, SQLite connection/migration bootstrap, hidden-state-free `hsf init`, and `hsf --version`. The content catalogue, challenge engine, practice workspace, runner adapters, assessment, and AI integration are not implemented yet.
 - Sample challenges: illustrative canonical content for validating the model; review and improve them before a public release.
+
+## Development
+
+The core is Python 3.12+ (developed on 3.13). Install, then run the quality gates:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ".[dev]"
+
+ruff format --check .   # formatting
+ruff check .            # linting
+mypy                    # type checking (strict for src/hsf)
+pytest                  # tests
+
+hsf --version           # print the version
+hsf init                # create the HSF home, config, workspace root, and database
+```
+
+`hsf init` honours `HSF_HOME`, `HSF_WORKSPACE_ROOT`, and `HSF_LOG_LEVEL` environment variables, then `<home>/config.toml`.
 
 ## Core workflow
 

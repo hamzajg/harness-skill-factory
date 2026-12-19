@@ -98,11 +98,6 @@
               ]
             },
             "minItems": 1
-          },
-          "weight": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
           }
         }
       }
@@ -211,8 +206,21 @@
         "adapter": {
           "type": "string"
         },
-        "entrypoint": {
-          "type": "string"
+        "checks_source": {
+          "description": "\"canonical\" materializes the declared checks from the read-only catalogue before execution; \"workspace\" records learner-authored checks, which cannot satisfy the deterministic pass gate.",
+          "enum": [
+            "canonical",
+            "workspace"
+          ]
+        },
+        "checks": {
+          "description": "Catalogue-relative paths of the check files executed to produce deterministic evidence.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "timeout_seconds": {
           "type": "integer",
@@ -222,7 +230,28 @@
         "requires_consent": {
           "type": "boolean"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "adapter"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "required": [
+              "adapter",
+              "checks_source",
+              "checks"
+            ]
+          }
+        }
+      ]
     },
     "assessment": {
       "type": "object",

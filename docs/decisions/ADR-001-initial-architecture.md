@@ -1,7 +1,8 @@
 # ADR-001: Initial application architecture and technology selection
 
-- **Status:** Proposed / implementation stack not yet selected
+- **Status:** Accepted for the modular monolith shape; the specific stack was selected later in ADR-006
 - **Date:** 2026-12-19
+- **Updated:** 2026-12-19
 
 ## Context
 

@@ -14,7 +14,6 @@ objectives:
 competencies:
   - id: data-structure-selection
     dimensions: [knowledge, application, judgment]
-    weight: 1.0
 prerequisites: [cs-fnd-001, cs-fnd-002]
 constraints:
   - Do not choose a structure based only on average-case lookup complexity.

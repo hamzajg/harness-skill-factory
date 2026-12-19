@@ -9,9 +9,11 @@
 
 The layers must remain distinct in storage and reporting. A missing test run is `not_run`, not `failed`. An AI opinion cannot override a deterministic test result without explicitly identifying a discrepancy for human review.
 
+Execution evidence is produced only by the canonical checks declared in `execution.checks` and materialized from the read-only content catalogue. A workspace copy of a check file is learner-editable and is never the authority for a pass; `checks_source: workspace` evidence is retained for the learner but cannot satisfy the deterministic gate.
+
 ## Rubric model
 
-Each criterion has an ID, description, weight, and scoring anchors. The initial suggested scale is 0–4:
+Each criterion has an ID, description, weight, and scoring anchors. Each also names the `competency_id` it evidences; the weights of a rubric sum to `1.0`. The rubric is the only place weighting is declared, and a competency's share is the sum of its criteria's weights. The initial suggested scale is 0–4:
 
 - 0 — not demonstrated / materially incorrect.
 - 1 — substantially incomplete; major gaps.
@@ -19,7 +21,7 @@ Each criterion has an ID, description, weight, and scoring anchors. The initial 
 - 3 — meets the stated expectation.
 - 4 — exceeds the expectation with sound reasoning or thoughtful trade-offs.
 
-`not_assessed` is a separate state and must not be converted to zero. Criteria can include a required evidence type and a minimum level. Weighted totals are optional; dimension-level results remain primary.
+`not_assessed` is a separate state and must not be converted to zero. Criteria can include a required evidence type and a minimum level. Weighted totals are optional; dimension-level results remain primary. When a challenge declares `pass_threshold`, the weighted mean of the assessed criteria is used for that single decision and never replaces the criterion-level results. Unassessed criteria are excluded from the mean, so incomplete coverage produces `insufficient_evidence` rather than a failing score.
 
 ## Evidence references
 

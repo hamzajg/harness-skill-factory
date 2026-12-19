@@ -12,4 +12,5 @@
 | Evidence | A verifiable reference supporting an assessment observation. |
 | Practice mode | A declared policy governing how AI and other assistance may be used. |
 | Canonical content | Reviewed, version-controlled skill/challenge material distributed as official catalogue content. |
+| Canonical check | A check file declared by a challenge and executed from the read-only catalogue rather than from the learner's workspace copy. |
 | Challenge variant | A constrained alternative that preserves the parent challenge's objectives, difficulty, and assessment semantics. |

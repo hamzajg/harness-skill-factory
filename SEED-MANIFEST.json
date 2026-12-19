@@ -1,7 +1,7 @@
 {
   "name": "harness-skill-factory-seed",
   "created": "2026-12-19",
-  "file_count": 80,
+  "file_count": 91,
   "files": [
     {
       "path": ".github/workflows/ci.yml",
@@ -40,8 +40,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "ec17805f41bbb8f0f42ae95921ce7b17c3616134cdb7cdc5ae50119a518a79c6",
-      "size_bytes": 5476
+      "sha256": "23743c1eaa5dcc301df6afb235554b4920b58e1359fdd8af5805878ee19399cc",
+      "size_bytes": 5983
     },
     {
       "path": "ROADMAP.md",
@@ -300,8 +300,8 @@
     },
     {
       "path": "pyproject.toml",
-      "sha256": "33963cf3cdec81d64c9e13e192777b76c9581abe7f864750e38220e9a8bca8e5",
-      "size_bytes": 1257
+      "sha256": "932fdee43035057b9c21832320a2fee3ad5d5397bf990ad7677471d09fb66509",
+      "size_bytes": 1530
     },
     {
       "path": "schemas/assessment.schema.json",
@@ -339,14 +339,44 @@
       "size_bytes": 187
     },
     {
+      "path": "src/hsf/catalogue/__init__.py",
+      "sha256": "9bfacc4f61deccb23f4bcc79a853c0012f5fcfb798aa6b4344ed6956cdefc307",
+      "size_bytes": 82
+    },
+    {
+      "path": "src/hsf/catalogue/errors.py",
+      "sha256": "3c3fd4195fe739162361f71f9a232d91bcb5f1971c723c00d6090aa0555961df",
+      "size_bytes": 755
+    },
+    {
+      "path": "src/hsf/catalogue/loader.py",
+      "sha256": "64f5045cee1c06b6f5b15ee87b5046a3fc51e900e6a8ad400e21288a9ef1dbe9",
+      "size_bytes": 5919
+    },
+    {
+      "path": "src/hsf/catalogue/repository.py",
+      "sha256": "9c1717dab217a570b992ec3140227d705cb37a5506aee179f04149d47c921328",
+      "size_bytes": 8909
+    },
+    {
       "path": "src/hsf/cli/__init__.py",
       "sha256": "f2dc05efde569434858de0b77943badbe7bcf4c87a0c0c38e79c8426217d97a0",
       "size_bytes": 38
     },
     {
       "path": "src/hsf/cli/app.py",
-      "sha256": "e66ea0b0d927c6c61acc26154f2258685743b5d1abe92065349f8d0cf963d613",
-      "size_bytes": 2835
+      "sha256": "2fb5efe5d56f93a52ba55d16f4c35d1bdc9745b555c7f7483468eabefb4a0769",
+      "size_bytes": 2888
+    },
+    {
+      "path": "src/hsf/cli/console.py",
+      "sha256": "3b04e20479583db95598abce61cd5dc28842afd4b1a42c5f8777cb1330cddf2f",
+      "size_bytes": 804
+    },
+    {
+      "path": "src/hsf/cli/skills.py",
+      "sha256": "e4eeb2780be96e3254ce6bcc7f695c57098b80d5d6d54493ac11580573824ca8",
+      "size_bytes": 4643
     },
     {
       "path": "src/hsf/config/__init__.py",
@@ -355,13 +385,23 @@
     },
     {
       "path": "src/hsf/config/settings.py",
-      "sha256": "d96194ad40d5c0c23848666b30d6fe831037027a7d4ae423002c45cb15aec3a4",
-      "size_bytes": 5744
+      "sha256": "e4183426783decf3f1a71a6dad6a5d52008cbcb11602125a2162b6f1fc4208e5",
+      "size_bytes": 6681
     },
     {
       "path": "src/hsf/diagnostics.py",
       "sha256": "43c97d6026888987984fa62bc9bcc45c5793e7f3bdf12ed13b7f81a0fc9b5dc5",
       "size_bytes": 1642
+    },
+    {
+      "path": "src/hsf/domain/__init__.py",
+      "sha256": "e7f1f02ca5c3384f3e30d1e0ada4b861d042fd64690fd6c1933cd5a9a5d29284",
+      "size_bytes": 52
+    },
+    {
+      "path": "src/hsf/domain/models.py",
+      "sha256": "758ec40e52f03c5a3c27a555a2f857030b6ae1c5c790a1376b5798b1cca5746d",
+      "size_bytes": 5237
     },
     {
       "path": "src/hsf/persistence/__init__.py",
@@ -379,9 +419,24 @@
       "size_bytes": 384
     },
     {
+      "path": "src/hsf/resources.py",
+      "sha256": "66302394a669f4d3335a9863d90c7bd29020433416efab9e30efaa8d9c66bde9",
+      "size_bytes": 898
+    },
+    {
+      "path": "tests/test_catalogue.py",
+      "sha256": "d2c75a47ac6a77ccb8fca0c4cf9d4c7c59270ab794fbfa84119ce098e671e8d5",
+      "size_bytes": 11291
+    },
+    {
       "path": "tests/test_cli.py",
-      "sha256": "262bac13d65588494067514a523ff6a1e0570351df1f008c7ef4d9939799eb63",
-      "size_bytes": 2664
+      "sha256": "7afb206d12f8f1f345985df7529d75df3fdbe39dfc55c5f54aa72488fdd5f1b2",
+      "size_bytes": 2691
+    },
+    {
+      "path": "tests/test_cli_skills.py",
+      "sha256": "a22dcee63007972521cd6ba80c91b732d9be07d9388156d9d79077acf7990f51",
+      "size_bytes": 2620
     },
     {
       "path": "tests/test_config.py",

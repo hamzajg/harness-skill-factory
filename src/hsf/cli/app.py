@@ -1,28 +1,29 @@
 """HSF command-line adapter.
 
-M0 exposes only the foundation surface: version output and local initialisation.
+M0 exposes the foundation surface and M1 adds read-only catalogue browsing.
 Challenge, workspace, runner, assessment, and AI commands arrive with the
 milestones that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
 
-from typing import Annotated, NoReturn
+from typing import Annotated
 
 import typer
 
 from hsf import __version__
+from hsf.cli.console import EXIT_CONFIGURATION_ERROR, fail
+from hsf.cli.skills import skills_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
 from hsf.persistence.database import Database
-
-EXIT_CONFIGURATION_ERROR = 2
 
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
     help="Harness Skill Factory: curate, practise, and assess engineering skills locally.",
 )
+app.add_typer(skills_app, name="skills")
 
 
 def main() -> None:
@@ -54,7 +55,7 @@ def init(
     try:
         settings = load_settings()
     except ConfigurationError as exc:
-        _fail(str(exc))
+        fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
 
     configure_logging(settings.log_level)
     wrote_config = _write_config(settings, force=force)
@@ -66,6 +67,7 @@ def init(
     typer.echo(f"HSF home:       {settings.home_dir}")
     typer.echo(f"Config:         {settings.config_path} ({'written' if wrote_config else 'existing'})")
     typer.echo(f"Workspace root: {settings.workspace_root}")
+    typer.echo(f"Content root:   {settings.content_root}")
     typer.echo(f"Database:       {settings.database_path}")
     if applied:
         typer.echo(f"Migrations:     applied {', '.join(applied)}")
@@ -73,7 +75,7 @@ def init(
         typer.echo("Migrations:     already up to date")
 
     if not health.ok:
-        _fail(f"Database bootstrap failed for {health.path}.")
+        fail(f"Database bootstrap failed for {health.path}.", code=EXIT_CONFIGURATION_ERROR)
 
 
 def _write_config(settings: Settings, *, force: bool) -> bool:
@@ -83,8 +85,3 @@ def _write_config(settings: Settings, *, force: bool) -> bool:
         return False
     settings.config_path.write_text(render_default_config(), encoding="utf-8")
     return True
-
-
-def _fail(message: str) -> NoReturn:
-    typer.secho(f"error: {message}", fg=typer.colors.RED, err=True)
-    raise typer.Exit(code=EXIT_CONFIGURATION_ERROR)

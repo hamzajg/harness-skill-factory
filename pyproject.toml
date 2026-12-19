@@ -17,6 +17,10 @@ classifiers = [
 dependencies = [
   "typer>=0.15",
   "pydantic>=2.9",
+  # Content catalogue: YAML parsing (safe_load only) and validation of the
+  # published JSON Schemas.
+  "PyYAML>=6.0",
+  "jsonschema>=4.23",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +29,9 @@ dev = [
   "pytest-cov>=6.0",
   "ruff>=0.8",
   "mypy>=1.13",
+  # Type stubs for the catalogue dependencies so mypy strict can check imports.
+  "types-PyYAML>=6.0",
+  "types-jsonschema>=4.23",
 ]
 
 [project.scripts]

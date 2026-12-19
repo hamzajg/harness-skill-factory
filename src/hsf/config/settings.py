@@ -16,6 +16,8 @@ from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict
 
+from hsf import resources
+
 DEFAULT_HOME_DIRNAME: Final = ".hsf"
 CONFIG_FILENAME: Final = "config.toml"
 DATABASE_FILENAME: Final = "hsf.db"
@@ -23,12 +25,13 @@ WORKSPACES_DIRNAME: Final = "workspaces"
 
 HOME_ENV_VAR: Final = "HSF_HOME"
 WORKSPACE_ROOT_ENV_VAR: Final = "HSF_WORKSPACE_ROOT"
+CONTENT_ROOT_ENV_VAR: Final = "HSF_CONTENT_ROOT"
 LOG_LEVEL_ENV_VAR: Final = "HSF_LOG_LEVEL"
 
 LOG_LEVELS: Final = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 DEFAULT_LOG_LEVEL: Final = "INFO"
 
-_CONFIG_KEYS: Final = frozenset({"workspace_root", "log_level"})
+_CONFIG_KEYS: Final = frozenset({"workspace_root", "content_root", "log_level"})
 
 
 class ConfigurationError(Exception):
@@ -43,6 +46,7 @@ class Settings(BaseModel):
     home_dir: Path
     config_path: Path
     workspace_root: Path
+    content_root: Path
     log_level: str
 
     @property
@@ -70,6 +74,7 @@ def load_settings(
         home_dir=home_dir,
         config_path=resolved_config_path,
         workspace_root=_resolve_workspace_root(resolved_env, file_values, home_dir),
+        content_root=_resolve_content_root(resolved_env, file_values),
         log_level=_resolve_log_level(resolved_env, file_values),
     )
 
@@ -80,9 +85,10 @@ def render_default_config() -> str:
         "# Harness Skill Factory local configuration.\n"
         "#\n"
         "# Every path must be absolute. Environment variables override these values:\n"
-        f"#   {WORKSPACE_ROOT_ENV_VAR}, {LOG_LEVEL_ENV_VAR}, {HOME_ENV_VAR}\n"
+        f"#   {WORKSPACE_ROOT_ENV_VAR}, {CONTENT_ROOT_ENV_VAR}, {LOG_LEVEL_ENV_VAR}, {HOME_ENV_VAR}\n"
         "#\n"
         '# workspace_root = "/absolute/path/to/workspaces"\n'
+        '# content_root = "/absolute/path/to/content"\n'
         f'# log_level = "{DEFAULT_LOG_LEVEL}"\n'
     )
 
@@ -108,6 +114,22 @@ def _resolve_workspace_root(env: Mapping[str, str], file_values: Mapping[str, An
         return _require_absolute(Path(raw_file).expanduser(), "workspace_root")
 
     return home_dir / WORKSPACES_DIRNAME
+
+
+def _resolve_content_root(env: Mapping[str, str], file_values: Mapping[str, Any]) -> Path:
+    raw_env = _env_value(env, CONTENT_ROOT_ENV_VAR)
+    if raw_env is not None:
+        return _require_absolute(Path(raw_env).expanduser(), CONTENT_ROOT_ENV_VAR)
+
+    raw_file = file_values.get("content_root")
+    if raw_file is not None:
+        if not isinstance(raw_file, str) or not raw_file.strip():
+            raise ConfigurationError(
+                f"'content_root' in a config file must be a non-empty absolute path, got {raw_file!r}."
+            )
+        return _require_absolute(Path(raw_file).expanduser(), "content_root")
+
+    return resources.content_root()
 
 
 def _resolve_log_level(env: Mapping[str, str], file_values: Mapping[str, Any]) -> str:

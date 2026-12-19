@@ -6,7 +6,8 @@ import pytest
 from typer.testing import CliRunner
 
 from hsf import __version__
-from hsf.cli.app import EXIT_CONFIGURATION_ERROR, app
+from hsf.cli.app import app
+from hsf.cli.console import EXIT_CONFIGURATION_ERROR
 
 runner = CliRunner()
 

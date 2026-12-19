@@ -14,6 +14,7 @@ import typer
 
 EXIT_CONFIGURATION_ERROR: Final = 2
 EXIT_CONTENT_ERROR: Final = 3
+EXIT_STATE_ERROR: Final = 4
 
 
 def fail(message: str, *, code: int) -> NoReturn:

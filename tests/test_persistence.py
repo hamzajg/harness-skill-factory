@@ -9,7 +9,9 @@ from hsf.persistence.database import Database, load_migrations
 def test_load_migrations_discovers_versioned_sql_in_order() -> None:
     migrations = load_migrations()
 
-    assert [migration.version for migration in migrations] == ["0001"]
+    versions = [migration.version for migration in migrations]
+    assert versions == sorted(versions)
+    assert versions[:1] == ["0001"]
     assert all(migration.path.suffix == ".sql" for migration in migrations)
 
 
@@ -19,13 +21,14 @@ def test_load_migrations_returns_empty_for_a_missing_directory(tmp_path: Path) -
 
 def test_apply_migrations_records_and_is_idempotent(tmp_path: Path) -> None:
     database = Database(tmp_path / "hsf.db")
+    expected = [migration.version for migration in load_migrations()]
 
     first = database.apply_migrations()
     second = database.apply_migrations()
 
-    assert first == ["0001"]
+    assert first == expected
     assert second == []
-    assert database.applied_versions() == ["0001"]
+    assert database.applied_versions() == expected
 
 
 def test_apply_migrations_creates_the_parent_directory(tmp_path: Path) -> None:
@@ -61,9 +64,10 @@ def test_health_check_reports_a_missing_database_without_creating_it(tmp_path: P
 def test_health_check_reports_an_initialised_database(tmp_path: Path) -> None:
     database = Database(tmp_path / "hsf.db")
     database.apply_migrations()
+    expected = tuple(migration.version for migration in load_migrations())
 
     health = database.health_check()
 
     assert health.ok
-    assert health.applied_versions == ("0001",)
+    assert health.applied_versions == expected
     assert health.path == database.path

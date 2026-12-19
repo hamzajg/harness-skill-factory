@@ -1,21 +1,34 @@
 """HSF command-line adapter.
 
 M0 exposes the foundation surface and M1 adds read-only catalogue browsing.
-Challenge, workspace, runner, assessment, and AI commands arrive with the
-milestones that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
+M2 adds path selection, the challenge engine, and progression decisions.
+Workspace, runner, assessment, and AI commands arrive with the milestones that
+own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
 from hsf import __version__
-from hsf.cli.console import EXIT_CONFIGURATION_ERROR, fail
+from hsf.application.errors import AssignmentError
+from hsf.catalogue.errors import CatalogueError
+from hsf.cli.challenge import challenge_app
+from hsf.cli.console import (
+    EXIT_CONFIGURATION_ERROR,
+    EXIT_CONTENT_ERROR,
+    EXIT_STATE_ERROR,
+    emit_json,
+    fail,
+)
+from hsf.cli.path import path_app
+from hsf.cli.session import open_service
 from hsf.cli.skills import skills_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
+from hsf.domain.assignment import Assignment
 from hsf.persistence.database import Database
 
 app = typer.Typer(
@@ -24,6 +37,8 @@ app = typer.Typer(
     help="Harness Skill Factory: curate, practise, and assess engineering skills locally.",
 )
 app.add_typer(skills_app, name="skills")
+app.add_typer(path_app, name="path")
+app.add_typer(challenge_app, name="challenge")
 
 
 def main() -> None:
@@ -85,3 +100,69 @@ def _write_config(settings: Settings, *, force: bool) -> bool:
         return False
     settings.config_path.write_text(render_default_config(), encoding="utf-8")
     return True
+
+
+@app.command("continue")
+def continue_practice(
+    reason: Annotated[str | None, typer.Option("--reason", help="Optional note recorded with the decision.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Record a continuation decision and resolve the next eligible challenge."""
+    service = open_service()
+    try:
+        result = service.advance("continue", reason=reason)
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        next_assignment = result.next_assignment
+        emit_json(
+            {
+                "resolved": result.resolved.id,
+                "action": result.decision.action,
+                "next_assignment": None if next_assignment is None else next_assignment.id,
+                "next_challenge": None if next_assignment is None else next_assignment.challenge_id,
+            }
+        )
+        return
+
+    typer.echo(f"Recorded '{result.decision.action}' for {result.resolved.challenge_id} ({result.resolved.id}).")
+    if result.next_assignment is None:
+        typer.echo("No further challenge is eligible. The path is complete or awaiting a gate.")
+    else:
+        typer.echo(f"Next challenge: {result.next_assignment.challenge_id} (assignment {result.next_assignment.id})")
+        typer.echo("Run 'hsf challenge show' to review it.")
+
+
+@app.command()
+def history(
+    challenge: Annotated[
+        str | None, typer.Option("--challenge", help="Only show assignments for this challenge id.")
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """List the learner's assignments, oldest first."""
+    service = open_service()
+    assignments = service.history(challenge_id=challenge)
+
+    if as_json:
+        emit_json([_history_payload(assignment) for assignment in assignments])
+        return
+
+    if not assignments:
+        typer.echo("No assignments recorded yet.")
+        return
+
+    typer.echo(f"{len(assignments)} assignment(s):")
+    for assignment in assignments:
+        decisions = ",".join(decision.action for decision in assignment.decisions) or "-"
+        typer.echo(
+            f"  {assignment.id}  {assignment.challenge_id}  v{assignment.challenge_version}  "
+            f"{assignment.status}  decisions[{decisions}]  {assignment.created_at}"
+        )
+
+
+def _history_payload(assignment: Assignment) -> dict[str, Any]:
+    return assignment.model_dump(mode="json")

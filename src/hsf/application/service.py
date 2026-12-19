@@ -1,0 +1,257 @@
+"""Application service for the challenge engine and learner progression.
+
+This layer wires the read-only content catalogue, the deterministic progression
+engine, and the SQLite learner-state repositories into the use cases the
+``hsf`` CLI exposes: selecting a path, resolving the next eligible challenge,
+creating a pinned assignment, and recording progression decisions.
+
+All selection and eligibility logic lives in :mod:`hsf.engine.progression`.
+No model or network call is made here, so identical catalogue content and learner
+state always produce the same outcome.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from hsf.application.errors import (
+    NoActiveAssignmentError,
+    NoEligibleChallengeError,
+    NoSelectedPathError,
+    PracticeModeNotAllowedError,
+)
+from hsf.catalogue.repository import ContentCatalogue, SkillRecord
+from hsf.domain.assignment import Assignment, DecisionAction, ProgressionDecision
+from hsf.domain.models import Challenge, PracticeMode, Skill
+from hsf.engine.progression import (
+    ChallengeProgress,
+    active_assignment,
+    build_progress,
+    select_next_challenge,
+)
+from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
+
+#: Profile identifier for the single local, anonymous learner.
+DEFAULT_PROFILE_ID = "local"
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _new_assignment_id() -> str:
+    return f"asg-{uuid.uuid4().hex}"
+
+
+@dataclass(frozen=True)
+class PathStatus:
+    """A snapshot of the selected path and the learner's progress through it."""
+
+    skill: Skill
+    progress: tuple[ChallengeProgress, ...]
+    active: Assignment | None
+
+
+@dataclass(frozen=True)
+class AssignmentView:
+    """A resolved assignment together with the challenge it pinned.
+
+    ``created`` is ``True`` only when the view came from creating a new
+    assignment, so callers can report reuse versus creation.
+    """
+
+    assignment: Assignment
+    challenge: Challenge
+    created: bool = False
+
+
+@dataclass(frozen=True)
+class AdvanceResult:
+    """The outcome of recording a progression decision and moving forward."""
+
+    decision: ProgressionDecision
+    resolved: Assignment
+    next_assignment: Assignment | None
+
+
+class ProgressionService:
+    """Coordinate path selection, challenge resolution, and progression decisions."""
+
+    def __init__(
+        self,
+        catalogue: ContentCatalogue,
+        paths: SqlitePathRepository,
+        assignments: SqliteAssignmentRepository,
+        workspace_root: Path,
+        *,
+        profile_id: str = DEFAULT_PROFILE_ID,
+        clock: Callable[[], str] = _utc_now,
+        new_id: Callable[[], str] = _new_assignment_id,
+    ) -> None:
+        self._catalogue = catalogue
+        self._paths = paths
+        self._assignments = assignments
+        self._workspace_root = workspace_root
+        self._profile_id = profile_id
+        self._clock = clock
+        self._new_id = new_id
+
+    @property
+    def profile_id(self) -> str:
+        return self._profile_id
+
+    # -- Path selection ----------------------------------------------------
+
+    def use_path(self, skill_id: str) -> SkillRecord:
+        """Select ``skill_id`` as the practising path without creating an assignment."""
+        record = self._catalogue.get_skill(skill_id)
+        self._paths.set_selected_skill(skill_id)
+        return record
+
+    def selected_path(self) -> SkillRecord | None:
+        """Return the selected skill, or ``None`` when no path has been chosen."""
+        skill_id = self._paths.get_selected_skill()
+        if skill_id is None:
+            return None
+        return self._catalogue.get_skill(skill_id)
+
+    def _require_selected_path(self) -> SkillRecord:
+        record = self.selected_path()
+        if record is None:
+            raise NoSelectedPathError("No skill path is selected. Choose one with 'hsf path use <skill-id>'.")
+        return record
+
+    def path_status(self) -> PathStatus:
+        """Report the selected path, per-challenge progress, and any active assignment."""
+        record = self._require_selected_path()
+        assignments = self._assignments.list_for_skill(self._profile_id, record.skill.id)
+        challenges = [item.challenge for item in self._catalogue.list_challenges(record.skill.id)]
+        progress = build_progress(record.skill, challenges, assignments)
+        return PathStatus(skill=record.skill, progress=progress, active=active_assignment(assignments))
+
+    # -- Challenge resolution ---------------------------------------------
+
+    def next_challenge(self, *, practice_mode: PracticeMode | None = None) -> AssignmentView:
+        """Resolve the next eligible challenge, reusing an active assignment if present.
+
+        Re-running this while an assignment is active returns that assignment
+        instead of silently creating a duplicate. Otherwise it deterministically
+        selects the next eligible challenge and creates a pinned assignment.
+        """
+        record = self._require_selected_path()
+        assignments = self._assignments.list_for_skill(self._profile_id, record.skill.id)
+
+        active = active_assignment(assignments)
+        if active is not None:
+            return self._view(active)
+
+        challenges = [item.challenge for item in self._catalogue.list_challenges(record.skill.id)]
+        progress = build_progress(record.skill, challenges, assignments)
+        eligible = select_next_challenge(progress)
+        if eligible is None:
+            raise NoEligibleChallengeError(
+                f"No challenge in {record.skill.id!r} is currently eligible. "
+                "Complete or continue the active challenge before requesting the next one."
+            )
+
+        content = self._catalogue.get_challenge(eligible.challenge.id)
+        mode = self._select_practice_mode(content.challenge, record.skill, practice_mode)
+        assignment = self._create_assignment(content.challenge, record.skill, mode, content.content_digest)
+        self._assignments.add(assignment)
+        return AssignmentView(assignment=assignment, challenge=content.challenge, created=True)
+
+    def active(self) -> AssignmentView:
+        """Return the active assignment and its challenge, or raise if none exists."""
+        record = self._require_selected_path()
+        assignments = self._assignments.list_for_skill(self._profile_id, record.skill.id)
+        active = active_assignment(assignments)
+        if active is None:
+            raise NoActiveAssignmentError("No active assignment. Start one with 'hsf challenge next'.")
+        return self._view(active)
+
+    # -- Progression decisions --------------------------------------------
+
+    def advance(self, action: DecisionAction, *, reason: str | None = None) -> AdvanceResult:
+        """Record a progression decision and resolve the following challenge.
+
+        ``abandon`` closes the assignment and does not resolve a successor.
+        ``continue``, ``skip``, and ``revisit`` record the decision and then
+        attempt to select the next eligible challenge, returning ``None`` when
+        the path is exhausted.
+        """
+        current = self.active()
+        decision = ProgressionDecision(action=action, timestamp=self._clock(), reason=reason)
+        self._assignments.add_decision(current.assignment.id, decision)
+        if action == "abandon":
+            self._assignments.update_status(current.assignment.id, "abandoned", updated_at=self._clock())
+
+        resolved = self._assignments.get(current.assignment.id)
+        assert resolved is not None  # just persisted above
+
+        next_assignment: Assignment | None = None
+        if action != "abandon":
+            try:
+                next_assignment = self.next_challenge().assignment
+            except NoEligibleChallengeError:
+                next_assignment = None
+        return AdvanceResult(decision=decision, resolved=resolved, next_assignment=next_assignment)
+
+    # -- History -----------------------------------------------------------
+
+    def history(self, *, skill_id: str | None = None, challenge_id: str | None = None) -> tuple[Assignment, ...]:
+        """Return the learner's assignments in creation order, oldest first."""
+        if skill_id is not None:
+            return self._assignments.list_for_skill(self._profile_id, skill_id)
+        return self._assignments.list_for_profile(self._profile_id, challenge_id=challenge_id)
+
+    # -- Internals ---------------------------------------------------------
+
+    def _view(self, assignment: Assignment) -> AssignmentView:
+        content = self._catalogue.get_challenge(assignment.challenge_id)
+        return AssignmentView(assignment=assignment, challenge=content.challenge)
+
+    def _select_practice_mode(self, challenge: Challenge, skill: Skill, requested: PracticeMode | None) -> PracticeMode:
+        available = challenge.practice_modes or skill.practice_modes
+        if requested is not None:
+            if requested not in available:
+                offered = ", ".join(available) or "none"
+                raise PracticeModeNotAllowedError(
+                    f"Challenge {challenge.id!r} does not offer practice mode {requested!r}. Available: {offered}."
+                )
+            return requested
+        if not available:
+            raise PracticeModeNotAllowedError(
+                f"Challenge {challenge.id!r} declares no practice modes and neither does its skill."
+            )
+        return available[0]
+
+    def _create_assignment(
+        self, challenge: Challenge, skill: Skill, mode: PracticeMode, content_digest: str
+    ) -> Assignment:
+        assignment_id = self._new_id()
+        workspace = self._workspace_root / skill.id / challenge.id / assignment_id
+        return Assignment(
+            id=assignment_id,
+            profile_id=self._profile_id,
+            skill_id=skill.id,
+            challenge_id=challenge.id,
+            challenge_version=challenge.version,
+            content_digest=content_digest,
+            practice_mode=mode,
+            status="created",
+            created_at=self._clock(),
+            workspace=str(workspace),
+        )
+
+
+__all__ = [
+    "DEFAULT_PROFILE_ID",
+    "AdvanceResult",
+    "AssignmentView",
+    "PathStatus",
+    "ProgressionService",
+]

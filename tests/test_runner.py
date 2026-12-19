@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from hsf import resources
+from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.catalogue.repository import ContentCatalogue
 from hsf.domain.assignment import Assignment
 from hsf.runner.adapters import (
@@ -22,6 +23,7 @@ from hsf.runner.adapters import (
 )
 from hsf.runner.errors import AdapterNotFoundError, ChecksNotDeclaredError
 from hsf.runner.service import EvaluationService
+from hsf.submission.capture import SubmissionCapture
 from tests import support
 
 FIRST = support.REAL_FIRST_CHALLENGE
@@ -200,3 +202,29 @@ def test_canonical_checks_ignore_a_weakened_workspace_copy(tmp_path: Path) -> No
     # copy cannot weaken the deterministic gate.
     assert evidence[0].status == "failed"
     assert evidence[0].authoritative is True
+
+
+def test_checks_are_bound_to_the_snapshot_digest(tmp_path: Path) -> None:
+    # Acceptance 8: a check run against a materialized snapshot records that snapshot's digest.
+    service, assignment = _evaluation(tmp_path)
+
+    evidence = service.run(assignment)
+    submission = SubmissionCapture(tmp_path / "ws", FileSystemArtifactStore(tmp_path / "artifacts")).capture(
+        assignment=assignment, submission_id="sub-1", attempt_number=1, submitted_at="2026-01-01T00:00:00+00:00"
+    )
+
+    assert evidence[0].workspace_digest is not None
+    assert evidence[0].workspace_digest == submission.manifest_digest
+
+
+def test_editing_the_workspace_after_a_run_invalidates_that_evidence(tmp_path: Path) -> None:
+    # Acceptance 7: a check result from one implementation cannot bind to another.
+    service, assignment = _evaluation(tmp_path)
+
+    evidence = service.run(assignment)
+    (Path(assignment.workspace) / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    submission = SubmissionCapture(tmp_path / "ws", FileSystemArtifactStore(tmp_path / "artifacts")).capture(
+        assignment=assignment, submission_id="sub-1", attempt_number=1, submitted_at="2026-01-01T00:00:00+00:00"
+    )
+
+    assert evidence[0].workspace_digest != submission.manifest_digest

@@ -8,6 +8,7 @@ the challenge's canonical checks, and capturing an immutable submission.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -133,3 +134,82 @@ def test_cli_submit_without_an_active_assignment_is_a_state_error() -> None:
     result = runner.invoke(app, ["submit"])
 
     assert result.exit_code == EXIT_STATE_ERROR
+
+
+def test_cli_submit_marks_the_snapshot_recoverable() -> None:
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    result = runner.invoke(app, ["submit", "--json"])
+
+    assert result.exit_code == 0
+    payload: dict[str, Any] = json.loads(result.stdout)
+    assert payload["recoverable"] is True
+    assert payload["manifest_digest"] is not None
+    assert payload["artifact_reference"].startswith("submissions/")
+
+
+def test_cli_submit_links_evidence_from_the_same_snapshot() -> None:
+    _activate_second_challenge()
+    workspace = _provisioned_workspace()
+    (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
+
+    result = runner.invoke(app, ["submit", "--json"])
+
+    assert result.exit_code == 0
+    payload: dict[str, Any] = json.loads(result.stdout)
+    assert len(payload["check_evidence_ids"]) == 1
+
+
+def test_cli_submit_does_not_link_evidence_after_the_workspace_changes() -> None:
+    _activate_second_challenge()
+    workspace = _provisioned_workspace()
+    (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
+    (workspace / "starter" / "solution.py").write_text(
+        "def linear_search(values, target):\n    return -1\n", encoding="utf-8"
+    )
+
+    result = runner.invoke(app, ["submit", "--json"])
+
+    assert result.exit_code == 0
+    payload: dict[str, Any] = json.loads(result.stdout)
+    assert payload["check_evidence_ids"] == []
+
+
+def test_cli_storage_verify_reports_a_verified_snapshot() -> None:
+    _activate_second_challenge()
+    _provisioned_workspace()
+    assert runner.invoke(app, ["submit"]).exit_code == 0
+
+    result = runner.invoke(app, ["storage", "verify", "--json"])
+
+    assert result.exit_code == 0
+    payload: dict[str, Any] = json.loads(result.stdout)
+    assert payload["missing"] == []
+    assert payload["submissions"][0]["state"] == "verified"
+
+
+def test_cli_storage_verify_with_no_submissions_succeeds() -> None:
+    result = runner.invoke(app, ["storage", "verify"])
+
+    assert result.exit_code == 0
+    assert "0 submission(s) recorded" in result.stdout
+
+
+def test_cli_storage_prune_removes_an_orphan_artifact() -> None:
+    _activate_second_challenge()
+    _provisioned_workspace()
+    assert runner.invoke(app, ["submit"]).exit_code == 0
+
+    orphan = Path(os.environ["HSF_HOME"]) / "artifacts" / "submissions" / "sub-orphan"
+    orphan.mkdir(parents=True)
+    (orphan / "manifest.json").write_text("{}", encoding="utf-8")
+
+    result = runner.invoke(app, ["storage", "prune", "--json"])
+
+    assert result.exit_code == 0
+    payload: dict[str, Any] = json.loads(result.stdout)
+    assert "submissions/sub-orphan" in payload["pruned_artifacts"]
+    assert not orphan.exists()

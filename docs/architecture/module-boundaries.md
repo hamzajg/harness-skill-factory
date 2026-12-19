@@ -20,11 +20,15 @@ Creates assignments and isolated working directories, copies declared starter ma
 
 ## Submission capture
 
-Creates immutable snapshots. Captures assignment ID, challenge version/digest, timestamp, file manifest, file hashes, optional Git commit metadata, and test evidence references. It must exclude secrets and ignored paths according to documented rules.
+Creates immutable snapshots. Captures assignment ID, challenge version/digest, timestamp, file manifest, file hashes, a learner snapshot digest, and test evidence references. It stages and verifies a copy, then atomically publishes it to the artifact store, and never overwrites an existing snapshot. It must exclude secrets and ignored paths according to documented rules.
+
+## Artifact store
+
+Persists the captured file contents outside the database, keyed by a store-relative reference. It verifies stored bytes against their manifest, restores contents without exposing arbitrary paths, and reconciles orphans against persisted submissions so cleanup can never delete a snapshot the learner still has. It has no dependency on the CLI, application services, or runner.
 
 ## Deterministic evaluation
 
-Runs supported test adapters and records pass/fail/not-run/error results. Adapter invocation uses argument arrays, fixed working directories, timeouts, and bounded output. It does not accept arbitrary shell fragments from content metadata, and it executes the challenge's canonical `execution.checks` materialized from the read-only catalogue. A workspace copy of a check file is never authoritative, because the learner can edit it.
+Runs supported test adapters and records pass/fail/not-run/error results. Adapter invocation uses argument arrays, fixed working directories, timeouts, and bounded output. It does not accept arbitrary shell fragments from content metadata, and it executes the challenge's canonical `execution.checks` materialized from the read-only catalogue. A workspace copy of a check file is never authoritative, because the learner can edit it. Checks run against a materialized, content-hashed copy of the workspace and record that snapshot digest so evidence can be bound to an exact implementation.
 
 ## Assessment
 

@@ -41,7 +41,7 @@ Ports / adapters
 
 ## Initial persistence
 
-Use a local database for learner state once the implementation stack is selected. SQLite is the current preferred candidate because the initial use case is single-user and local-first. Keep repository interfaces so another storage adapter can be added later. Do not store API keys or secrets in the learner database.
+Use a local database for learner state once the implementation stack is selected. SQLite is the current preferred candidate because the initial use case is single-user and local-first. Keep repository interfaces so another storage adapter can be added later. Captured submission contents live in a filesystem artifact store outside the database; the database keeps only metadata and a store-relative reference. Do not store API keys or secrets in the learner database.
 
 ## Content distribution
 

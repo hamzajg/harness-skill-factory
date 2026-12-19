@@ -34,6 +34,7 @@ from hsf.cli.console import (
 from hsf.cli.path import path_app
 from hsf.cli.session import open_practice_service, open_service, open_workspace_service
 from hsf.cli.skills import skills_app
+from hsf.cli.storage import storage_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
 from hsf.domain.assignment import Assignment
@@ -50,6 +51,7 @@ app = typer.Typer(
 app.add_typer(skills_app, name="skills")
 app.add_typer(path_app, name="path")
 app.add_typer(challenge_app, name="challenge")
+app.add_typer(storage_app, name="storage")
 
 
 def main() -> None:
@@ -388,9 +390,15 @@ def submit(
         f"Captured submission {submission.id} (attempt {submission.attempt_number}) "
         f"for {submission.challenge_id} (assignment {submission.assignment_id})."
     )
+    if submission.recoverable and submission.manifest_digest is not None:
+        typer.echo(f"Stored a recoverable snapshot ({submission.manifest_digest[:12]}).")
+    else:
+        typer.echo("Snapshot has no stored contents and is labelled legacy.")
     if submission.check_evidence_ids:
         count = len(submission.check_evidence_ids)
-        typer.echo(f"Linked {count} check evidence record(s). Run 'hsf test' to produce more.")
+        typer.echo(f"Linked {count} check evidence record(s) from this exact snapshot.")
+    else:
+        typer.echo("No check evidence matches this snapshot; run 'hsf test' then submit again to link it.")
 
 
 def _submission_payload(result: SubmissionResult) -> dict[str, Any]:
@@ -402,6 +410,9 @@ def _submission_payload(result: SubmissionResult) -> dict[str, Any]:
         "challenge_id": submission.challenge_id,
         "challenge_version": submission.challenge_version,
         "content_digest": submission.content_digest,
+        "manifest_digest": submission.manifest_digest,
+        "artifact_reference": submission.artifact_reference,
+        "recoverable": submission.recoverable,
         "attempt_number": submission.attempt_number,
         "submitted_at": submission.submitted_at,
         "files": [entry.model_dump(mode="json") for entry in submission.files],

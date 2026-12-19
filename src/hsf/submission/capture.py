@@ -1,71 +1,35 @@
 """Immutable submission capture.
 
-Capture walks a learner workspace and records a content-hashed file manifest.
-Secret-like files, dependency caches, virtual environments, VCS metadata, and
-generated build output are excluded by default and reported so the learner can
-inspect what was and was not included. Capture reads only; it never writes to or
-publishes the workspace.
+Capture copies a learner workspace into an HSF-managed artifact store, verifying
+every byte it copies, and records a content-hashed manifest alongside it. Secret
+files, dependency caches, virtual environments, VCS metadata, and generated build
+output are excluded by default and reported so the learner can inspect what was
+and was not included.
+
+Capture writes only to the artifact store. It never writes to or publishes the
+workspace. The inclusion/exclusion rules live in :mod:`hsf.artifacts.snapshot`
+and are shared with check execution so both act on the same set of bytes.
 """
 
 from __future__ import annotations
 
-import fnmatch
-import hashlib
-import os
+import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
 
+from hsf.artifacts.errors import ArtifactNotRecoverableError
+from hsf.artifacts.snapshot import (
+    EXCLUDED_DIR_NAMES,
+    EXCLUDED_FILE_NAMES,
+    EXCLUDED_FILE_PATTERNS,
+    image_workspace,
+    scan_workspace,
+)
+from hsf.artifacts.store import ArtifactStore, submission_reference
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import Submission, SubmissionFile
-from hsf.presentation.renderer import PAGE_FILENAME
 from hsf.workspace.paths import confine_to_root
-
-#: Directory names never captured (VCS, caches, environments, build output).
-EXCLUDED_DIR_NAMES: Final = frozenset(
-    {
-        ".git",
-        ".hg",
-        ".svn",
-        ".venv",
-        "venv",
-        "node_modules",
-        "__pycache__",
-        ".pytest_cache",
-        ".mypy_cache",
-        ".ruff_cache",
-        ".tox",
-        ".idea",
-        ".vscode",
-        ".DS_Store",
-        "dist",
-        "build",
-        ".hsf",
-    }
-)
-#: File names never captured (environment, OS, generated page).
-EXCLUDED_FILE_NAMES: Final = frozenset({".env", ".DS_Store", PAGE_FILENAME})
-#: File-name patterns never captured (bytecode, databases, logs, keys, secrets).
-EXCLUDED_FILE_PATTERNS: Final = (
-    "*.pyc",
-    "*.pyo",
-    "*.pyd",
-    "*.db",
-    "*.sqlite",
-    "*.sqlite3",
-    "*.log",
-    "*.key",
-    "*.pem",
-    "*.pfx",
-    "*.p12",
-    ".env.*",
-    ".netrc",
-    "id_rsa*",
-    "id_ed25519*",
-    "*credentials*",
-    "*secret*",
-)
 
 
 @dataclass(frozen=True)
@@ -77,19 +41,24 @@ class CapturePlan:
 
 
 class SubmissionCapture:
-    """Build immutable, content-hashed submission snapshots from a workspace."""
+    """Build immutable, content-addressed submission snapshots from a workspace."""
 
-    def __init__(self, workspace_root: Path, *, extra_exclusions: Sequence[str] = ()) -> None:
+    def __init__(
+        self,
+        workspace_root: Path,
+        store: ArtifactStore,
+        *,
+        extra_exclusions: Sequence[str] = (),
+    ) -> None:
         self._root = workspace_root
+        self._store = store
         self._extra_exclusions = tuple(extra_exclusions)
 
     def plan(self, workspace: Path) -> CapturePlan:
         """Return the included and excluded workspace-relative paths."""
-        root = confine_to_root(self._root, workspace)
-        if not root.is_dir():
-            raise NotADirectoryError(f"Workspace {root} is not a directory.")
-        included, excluded = self._walk(root)
-        return CapturePlan(included=tuple(included), excluded=tuple(excluded))
+        root = self._confine(workspace)
+        scan = scan_workspace(root, extra_exclusions=self._extra_exclusions)
+        return CapturePlan(included=scan.included, excluded=scan.excluded)
 
     def capture(
         self,
@@ -98,18 +67,28 @@ class SubmissionCapture:
         submission_id: str,
         attempt_number: int,
         submitted_at: str,
-        check_evidence_ids: Sequence[str] = (),
     ) -> Submission:
-        """Capture ``assignment``'s workspace as an immutable submission."""
-        root = confine_to_root(self._root, Path(assignment.workspace))
-        if not root.is_dir():
-            raise NotADirectoryError(f"Workspace {root} is not a directory.")
-        included, excluded = self._walk(root)
+        """Capture ``assignment``'s workspace as an immutable, recoverable submission.
 
-        files: list[SubmissionFile] = []
-        for relative in included:
-            entry = root / relative
-            files.append(SubmissionFile(path=relative, size_bytes=entry.stat().st_size, sha256=_hash_file(entry)))
+        The artifact is staged and verified before it is atomically published. If
+        publication fails, or the caller cannot persist the returned submission,
+        nothing is left behind that could look like a valid snapshot. Publishing
+        never overwrites an existing artifact.
+
+        The returned submission carries the learner ``manifest_digest`` of the
+        captured bytes but no evidence references: callers bind check evidence
+        afterwards using that digest, so only evidence produced from this exact
+        snapshot can ever be attached.
+        """
+        workspace = self._confine(Path(assignment.workspace))
+        reference = submission_reference(submission_id)
+        staging = self._store.create_staging()
+        try:
+            image = image_workspace(workspace, staging, extra_exclusions=self._extra_exclusions)
+            self._store.publish(reference, image)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
 
         return Submission(
             id=submission_id,
@@ -119,47 +98,48 @@ class SubmissionCapture:
             challenge_version=assignment.challenge_version,
             content_digest=assignment.content_digest,
             submitted_at=submitted_at,
-            files=tuple(files),
-            check_evidence_ids=tuple(check_evidence_ids),
-            exclusions=tuple(excluded),
+            files=image.manifest.files,
+            exclusions=image.manifest.exclusions,
+            manifest_digest=image.manifest_digest,
+            artifact_reference=reference,
+            recoverable=True,
         )
 
-    def _walk(self, root: Path) -> tuple[list[str], list[str]]:
-        included: list[str] = []
-        excluded: list[str] = []
-        for current, dirnames, filenames in os.walk(root, followlinks=False):
-            current_path = Path(current)
-            kept: list[str] = []
-            for name in sorted(dirnames):
-                entry = current_path / name
-                if name in EXCLUDED_DIR_NAMES or entry.is_symlink():
-                    excluded.append(entry.relative_to(root).as_posix())
-                else:
-                    kept.append(name)
-            dirnames[:] = kept
+    def discard(self, submission: Submission) -> bool:
+        """Remove the stored artifact for ``submission``; return whether one was removed.
 
-            for name in sorted(filenames):
-                entry = current_path / name
-                relative = entry.relative_to(root).as_posix()
-                if entry.is_symlink() or self._is_excluded_file(name):
-                    excluded.append(relative)
-                else:
-                    included.append(relative)
-        return sorted(included), sorted(excluded)
+        Used to roll back after a capture that cannot be persisted, and by storage
+        reconciliation to clean up orphans. Never touches a submission's database
+        rows.
+        """
+        if submission.artifact_reference is None:
+            return False
+        self._store.remove(submission.artifact_reference)
+        return True
 
-    def _is_excluded_file(self, name: str) -> bool:
-        if name in EXCLUDED_FILE_NAMES:
-            return True
-        patterns = (*EXCLUDED_FILE_PATTERNS, *self._extra_exclusions)
-        return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+    def verify(self, submission: Submission) -> bool:
+        """Return whether ``submission``'s stored bytes match its manifest."""
+        if not submission.recoverable or submission.artifact_reference is None:
+            return False
+        return self._store.verify(submission.artifact_reference)
 
+    def restore(self, submission: Submission, target_dir: Path) -> tuple[SubmissionFile, ...]:
+        """Copy ``submission``'s stored contents into ``target_dir``.
 
-def _hash_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+        Raises :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a
+        legacy snapshot that has a manifest but no stored contents.
+        """
+        if not submission.recoverable or submission.artifact_reference is None:
+            raise ArtifactNotRecoverableError(
+                f"Submission {submission.id} has no stored contents and cannot be restored."
+            )
+        return self._store.restore(submission.artifact_reference, target_dir)
+
+    def _confine(self, workspace: Path) -> Path:
+        root = confine_to_root(self._root, workspace)
+        if not root.is_dir():
+            raise NotADirectoryError(f"Workspace {root} is not a directory.")
+        return root
 
 
 __all__ = [

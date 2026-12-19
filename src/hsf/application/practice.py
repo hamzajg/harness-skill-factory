@@ -158,20 +158,36 @@ class PracticeService:
         return self._capture.plan(Path(view.assignment.workspace))
 
     def submit(self) -> SubmissionResult:
-        """Capture the active workspace as an immutable submission."""
+        """Capture the active workspace as an immutable submission.
+
+        The workspace is captured first, so the submission's learner
+        ``manifest_digest`` is known before evidence is selected. Only check
+        evidence produced from that exact snapshot is linked; evidence from a
+        workspace that has since changed is left unattached rather than presented
+        for different code. If the snapshot cannot be persisted, the published
+        artifact is rolled back so no orphan is left behind.
+        """
         view = self._progression.active()
         assignment = view.assignment
-        evidence = self._submissions.latest_evidence(assignment.id, content_digest=assignment.content_digest)
         attempt_number = self._submissions.count_for_assignment(assignment.id) + 1
-        submission = self._capture.capture(
+        captured = self._capture.capture(
             assignment=assignment,
             submission_id=self._new_id(),
             attempt_number=attempt_number,
             submitted_at=self._clock(),
-            check_evidence_ids=tuple(item.id for item in evidence),
         )
-        self._submissions.add(submission)
-        self._assignments.record_submission(assignment.id, submission.id, updated_at=self._clock())
+        manifest_digest = captured.manifest_digest
+        # ``capture`` always records a manifest digest for a published snapshot;
+        # this narrows the optional field for the evidence lookup and the type checker.
+        assert manifest_digest is not None
+        evidence = self._submissions.latest_evidence(assignment.id, workspace_digest=manifest_digest)
+        submission = captured.model_copy(update={"check_evidence_ids": tuple(item.id for item in evidence)})
+        try:
+            self._submissions.add(submission)
+            self._assignments.record_submission(assignment.id, submission.id, updated_at=self._clock())
+        except BaseException:
+            self._capture.discard(submission)
+            raise
         return SubmissionResult(submission=submission, evidence=evidence)
 
 

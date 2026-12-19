@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
+from hsf.application.storage import StorageService
 from hsf.application.workspace import WorkspaceService
+from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ContentCatalogue
 from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, fail
@@ -25,18 +27,24 @@ from hsf.submission.capture import SubmissionCapture
 from hsf.workspace.provisioner import WorkspaceProvisioner
 
 
-def _resolve() -> tuple[Settings, ContentCatalogue, Database]:
+def _local() -> tuple[Settings, Database]:
+    """Resolve settings and the migrated local database, without loading content."""
     try:
         settings = load_settings()
     except ConfigurationError as exc:
         fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
+
+    database = Database(settings.database_path)
+    database.apply_migrations()
+    return settings, database
+
+
+def _resolve() -> tuple[Settings, ContentCatalogue, Database]:
+    settings, database = _local()
     try:
         catalogue = ContentCatalogue.load(settings.content_root)
     except CatalogueError as exc:
         fail(str(exc), code=EXIT_CONTENT_ERROR)
-
-    database = Database(settings.database_path)
-    database.apply_migrations()
     return settings, catalogue, database
 
 
@@ -80,8 +88,14 @@ def open_practice_service() -> PracticeService:
     return PracticeService(
         progression,
         EvaluationService(catalogue, default_registry(), settings.workspace_root),
-        SubmissionCapture(settings.workspace_root),
+        SubmissionCapture(settings.workspace_root, FileSystemArtifactStore(settings.artifacts_root)),
         SqliteSubmissionRepository(database),
         SqliteAssignmentRepository(database),
         SqliteLocalStateRepository(database),
     )
+
+
+def open_storage_service() -> StorageService:
+    """Return a storage service for verifying and recovering submission artifacts."""
+    settings, database = _local()
+    return StorageService(FileSystemArtifactStore(settings.artifacts_root), SqliteSubmissionRepository(database))

@@ -16,14 +16,15 @@ from hsf.persistence.database import Database
 
 _INSERT_SUBMISSION = (
     "INSERT INTO submissions "
-    "(id, assignment_id, attempt_number, challenge_id, challenge_version, content_digest, submitted_at) "
-    "VALUES (?, ?, ?, ?, ?, ?, ?)"
+    "(id, assignment_id, attempt_number, challenge_id, challenge_version, content_digest, submitted_at, "
+    " manifest_digest, artifact_reference, recoverable) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 _INSERT_EVIDENCE = (
     "INSERT INTO check_evidence "
     "(id, assignment_id, challenge_id, challenge_version, content_digest, adapter, command, checks_source, "
-    " authoritative, status, exit_code, duration_seconds, stdout, stderr, recorded_at) "
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    " authoritative, status, exit_code, duration_seconds, stdout, stderr, recorded_at, workspace_digest) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
 
@@ -46,6 +47,9 @@ class SqliteSubmissionRepository:
                     submission.challenge_version,
                     submission.content_digest,
                     submission.submitted_at,
+                    submission.manifest_digest,
+                    submission.artifact_reference,
+                    int(submission.recoverable),
                 ),
             )
             connection.executemany(
@@ -96,6 +100,25 @@ class SqliteSubmissionRepository:
             ).fetchone()
         return 0 if row is None else int(row["total"])
 
+    def list_all(self) -> tuple[Submission, ...]:
+        """Return every recorded submission, oldest first.
+
+        Used by storage reconciliation to find artifacts that are referenced by a
+        persisted submission, so cleanup can never delete them.
+        """
+        with closing(self._database.connect()) as connection:
+            rows = connection.execute("SELECT * FROM submissions ORDER BY submitted_at, id").fetchall()
+            submissions = tuple(
+                _row_to_submission(
+                    row,
+                    _files_for(connection, str(row["id"])),
+                    _exclusions_for(connection, str(row["id"])),
+                    _evidence_ids_for(connection, str(row["id"])),
+                )
+                for row in rows
+            )
+        return submissions
+
     def add_evidence(self, evidence: CheckEvidence) -> None:
         with closing(self._database.connect()) as connection:
             connection.execute(_INSERT_EVIDENCE, _evidence_values(evidence))
@@ -106,20 +129,35 @@ class SqliteSubmissionRepository:
             row = connection.execute("SELECT * FROM check_evidence WHERE id = ?", (evidence_id,)).fetchone()
         return None if row is None else _row_to_evidence(row)
 
-    def latest_evidence(self, assignment_id: str, *, content_digest: str) -> tuple[CheckEvidence, ...]:
-        """Return the most recent run's evidence for ``assignment_id``."""
+    def latest_evidence(self, assignment_id: str, *, workspace_digest: str) -> tuple[CheckEvidence, ...]:
+        """Return the most recent run's evidence for ``assignment_id`` and snapshot.
+
+        Only evidence produced from the exact learner snapshot ``workspace_digest``
+        is returned, so evidence from a different (e.g. later-edited) workspace can
+        never be presented for a submission.
+        """
         with closing(self._database.connect()) as connection:
             marker = connection.execute(
-                "SELECT MAX(recorded_at) AS latest FROM check_evidence WHERE assignment_id = ? AND content_digest = ?",
-                (assignment_id, content_digest),
+                "SELECT MAX(recorded_at) AS latest FROM check_evidence "
+                "WHERE assignment_id = ? AND workspace_digest = ?",
+                (assignment_id, workspace_digest),
             ).fetchone()
             latest = None if marker is None else marker["latest"]
             if latest is None:
                 return ()
             rows = connection.execute(
-                "SELECT * FROM check_evidence WHERE assignment_id = ? AND content_digest = ? AND recorded_at = ? "
+                "SELECT * FROM check_evidence WHERE assignment_id = ? AND workspace_digest = ? AND recorded_at = ? "
                 "ORDER BY id",
-                (assignment_id, content_digest, latest),
+                (assignment_id, workspace_digest, latest),
+            ).fetchall()
+        return tuple(_row_to_evidence(row) for row in rows)
+
+    def list_evidence_for_assignment(self, assignment_id: str) -> tuple[CheckEvidence, ...]:
+        """Return every recorded evidence row for ``assignment_id``, oldest first."""
+        with closing(self._database.connect()) as connection:
+            rows = connection.execute(
+                "SELECT * FROM check_evidence WHERE assignment_id = ? ORDER BY recorded_at, id",
+                (assignment_id,),
             ).fetchall()
         return tuple(_row_to_evidence(row) for row in rows)
 
@@ -141,6 +179,7 @@ def _evidence_values(evidence: CheckEvidence) -> tuple[object, ...]:
         evidence.stdout,
         evidence.stderr,
         evidence.recorded_at,
+        evidence.workspace_digest,
     )
 
 
@@ -180,6 +219,9 @@ def _row_to_submission(
         files=files,
         check_evidence_ids=evidence_ids,
         exclusions=exclusions,
+        manifest_digest=_optional_str(row["manifest_digest"]),
+        artifact_reference=_optional_str(row["artifact_reference"]),
+        recoverable=bool(row["recoverable"]),
     )
 
 
@@ -208,7 +250,12 @@ def _row_to_evidence(row: sqlite3.Row) -> CheckEvidence:
         stdout=str(row["stdout"]),
         stderr=str(row["stderr"]),
         recorded_at=str(row["recorded_at"]),
+        workspace_digest=_optional_str(row["workspace_digest"]),
     )
+
+
+def _optional_str(raw: object) -> str | None:
+    return None if raw is None else str(raw)
 
 
 def _parse_command(raw: object) -> tuple[str, ...]:

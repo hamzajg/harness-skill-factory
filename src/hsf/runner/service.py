@@ -6,6 +6,10 @@ checks are materialized from the read-only catalogue into a pristine directory
 and run against the learner's workspace code, so an edited or deleted workspace
 copy cannot change the result (ADR-004). With ``checks_source: workspace`` the
 learner-authored checks run in place and the evidence is marked non-authoritative.
+
+Either way the checks run against a materialized, content-hashed copy of the
+workspace, and the copy's snapshot digest is recorded on the evidence so that a
+submission can only attach evidence produced from its exact captured bytes (M4.1).
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Final
 
+from hsf.artifacts.snapshot import image_workspace
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue
 from hsf.domain.assignment import Assignment
@@ -77,50 +82,60 @@ class EvaluationService:
         return target
 
     def run(self, assignment: Assignment) -> tuple[CheckEvidence, ...]:
-        """Run the assignment's declared checks and return the recorded evidence."""
+        """Run the assignment's declared checks against a materialized snapshot.
+
+        The checks run against a verified copy of the workspace rather than the
+        live directory, and the copy's snapshot digest is recorded on the evidence
+        as ``workspace_digest``. A submission may therefore attach this evidence
+        only when its own captured digest matches (M4.1).
+        """
         record, target = self._resolve(assignment)
         adapter = self._registry.get(target.adapter)
         workspace = self._workspace(assignment)
 
-        if target.checks_source == "canonical":
-            with tempfile.TemporaryDirectory(prefix="hsf-checks-") as raw:
-                run_root = Path(raw)
-                _materialize(record, target.checks, run_root)
+        with tempfile.TemporaryDirectory(prefix="hsf-image-") as image_raw:
+            image = image_workspace(workspace, Path(image_raw))
+            content = image.content_dir
+            if target.checks_source == "canonical":
+                with tempfile.TemporaryDirectory(prefix="hsf-checks-") as raw:
+                    run_root = Path(raw)
+                    _materialize(record, target.checks, run_root)
+                    outcome = adapter.run(
+                        workspace=content,
+                        cwd=run_root,
+                        check_paths=target.checks,
+                        timeout_seconds=target.timeout_seconds,
+                    )
+            else:
+                for relative in target.checks:
+                    _resolve_workspace_file(content, relative)
                 outcome = adapter.run(
-                    workspace=workspace,
-                    cwd=run_root,
+                    workspace=content,
+                    cwd=content,
                     check_paths=target.checks,
                     timeout_seconds=target.timeout_seconds,
                 )
-        else:
-            for relative in target.checks:
-                _resolve_workspace_file(workspace, relative)
-            outcome = adapter.run(
-                workspace=workspace,
-                cwd=workspace,
-                check_paths=target.checks,
-                timeout_seconds=target.timeout_seconds,
-            )
 
-        return (
-            CheckEvidence(
-                id=self._new_id(),
-                assignment_id=assignment.id,
-                challenge_id=assignment.challenge_id,
-                challenge_version=assignment.challenge_version,
-                content_digest=assignment.content_digest,
-                adapter=outcome.adapter,
-                command=outcome.argv,
-                checks_source=target.checks_source,
-                authoritative=target.checks_source == "canonical",
-                status=outcome.status,
-                exit_code=outcome.exit_code,
-                duration_seconds=outcome.duration_seconds,
-                stdout=outcome.stdout,
-                stderr=outcome.stderr,
-                recorded_at=self._clock(),
-            ),
-        )
+            return (
+                CheckEvidence(
+                    id=self._new_id(),
+                    assignment_id=assignment.id,
+                    challenge_id=assignment.challenge_id,
+                    challenge_version=assignment.challenge_version,
+                    content_digest=assignment.content_digest,
+                    adapter=outcome.adapter,
+                    command=outcome.argv,
+                    checks_source=target.checks_source,
+                    authoritative=target.checks_source == "canonical",
+                    status=outcome.status,
+                    exit_code=outcome.exit_code,
+                    duration_seconds=outcome.duration_seconds,
+                    stdout=outcome.stdout,
+                    stderr=outcome.stderr,
+                    recorded_at=self._clock(),
+                    workspace_digest=image.manifest_digest,
+                ),
+            )
 
     def _resolve(self, assignment: Assignment) -> tuple[ChallengeRecord, EvaluationTarget]:
         record = self._catalogue.get_challenge(assignment.challenge_id)

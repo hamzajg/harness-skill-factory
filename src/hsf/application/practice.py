@@ -15,12 +15,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hsf.application.ports import AssignmentRepository, CheckEvaluator, SubmissionRepository
 from hsf.application.service import AssignmentView, ProgressionService
 from hsf.domain.submission import CheckEvidence, Submission
-from hsf.persistence.assignments import SqliteAssignmentRepository
-from hsf.persistence.submissions import SqliteSubmissionRepository
 from hsf.runner.errors import ChecksNotDeclaredError
-from hsf.runner.service import EvaluationService, ExecutionConsent
+from hsf.runner.service import ExecutionConsent
 from hsf.submission.capture import CapturePlan, SubmissionCapture
 
 
@@ -68,10 +67,10 @@ class PracticeService:
     def __init__(
         self,
         progression: ProgressionService,
-        evaluation: EvaluationService,
+        evaluation: CheckEvaluator,
         capture: SubmissionCapture,
-        submissions: SqliteSubmissionRepository,
-        assignments: SqliteAssignmentRepository,
+        submissions: SubmissionRepository,
+        assignments: AssignmentRepository,
         *,
         clock: Callable[[], str] = _utc_now,
         new_id: Callable[[], str] = _new_submission_id,

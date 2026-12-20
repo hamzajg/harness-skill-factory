@@ -13,10 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from hsf.application.ports import SubmissionRepository
 from hsf.artifacts.errors import ArtifactMissingError, ArtifactNotRecoverableError
 from hsf.artifacts.store import ArtifactStore
 from hsf.domain.submission import Submission, SubmissionFile
-from hsf.persistence.submissions import SqliteSubmissionRepository
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ class StorageReport:
 class StorageService:
     """Inspect, verify, and recover submission artifacts via the store abstraction."""
 
-    def __init__(self, store: ArtifactStore, submissions: SqliteSubmissionRepository) -> None:
+    def __init__(self, store: ArtifactStore, submissions: SubmissionRepository) -> None:
         self._store = store
         self._submissions = submissions
 

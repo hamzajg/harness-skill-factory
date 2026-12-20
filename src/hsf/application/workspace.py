@@ -12,8 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from hsf.application.ports import Catalogue
 from hsf.application.service import ProgressionService
-from hsf.catalogue.repository import ContentCatalogue
 from hsf.presentation.renderer import PAGE_FILENAME, ChallengeRenderer
 from hsf.workspace.provisioner import WorkspaceProvisioner
 
@@ -35,7 +35,7 @@ class WorkspaceService:
 
     def __init__(
         self,
-        catalogue: ContentCatalogue,
+        catalogue: Catalogue,
         progression: ProgressionService,
         provisioner: WorkspaceProvisioner,
         renderer: ChallengeRenderer,

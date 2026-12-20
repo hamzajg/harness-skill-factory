@@ -2,6 +2,21 @@
 
 These are logical modules. Do not split them into separate processes for the initial release.
 
+## Dependency direction and composition
+
+The layers point inward, and dependencies only ever cross inward:
+
+```
+delivery (CLI, later MCP/HTTP) -> application -> domain
+infrastructure adapters        -> application-owned ports
+```
+
+- The **domain** is the innermost layer. It imports only itself and the standard library; it never imports CLI, database, process-runner, presentation, or provider SDK types.
+- The **application** layer owns the ports it depends on. Those ports are small `typing.Protocol` interfaces in `hsf.application.ports`: repositories, artifact storage (`hsf.artifacts.store.ArtifactStore`), catalogue access, and runner/check execution. Concrete adapters satisfy a port structurally, without importing it, so the dependency arrow stays adapter -> port.
+- The application layer must not import Typer, FastAPI, the MCP SDK, renderer/Jinja2 types, or the concrete SQLite repositories. Adapters translate their own errors into domain/application errors at the boundary, so raw `sqlite3` or framework exceptions never leak through a use case.
+- A single composition root, `hsf.runtime.Runtime`, is the only place that binds configuration and concrete adapters (SQLite repositories, filesystem artifact store, runner adapters, renderer) to the use cases. Every delivery adapter consumes that one runtime, so CLI, MCP, and HTTP share identical wiring. The runtime is not a service locator: domain and application code never reach back into it.
+- `tests/test_architecture.py` enforces this direction (domain purity, application behind ports, and concrete persistence only reachable from the composition root), so the boundary cannot silently erode.
+
 ## CLI
 
 Owns command parsing, validation of command arguments, interactive confirmations, terminal output, and exit codes. It delegates business behaviour to application use cases.

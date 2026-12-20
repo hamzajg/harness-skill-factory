@@ -24,7 +24,8 @@ from hsf.application.errors import (
     NoSelectedPathError,
     PracticeModeNotAllowedError,
 )
-from hsf.catalogue.repository import ContentCatalogue, SkillRecord
+from hsf.application.ports import AssignmentRepository, Catalogue, PathRepository
+from hsf.catalogue.repository import SkillRecord
 from hsf.domain.assignment import Assignment, DecisionAction, ProgressionDecision
 from hsf.domain.models import Challenge, PracticeMode, Skill
 from hsf.engine.progression import (
@@ -33,7 +34,6 @@ from hsf.engine.progression import (
     build_progress,
     select_next_challenge,
 )
-from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 
 #: Profile identifier for the single local, anonymous learner.
 DEFAULT_PROFILE_ID = "local"
@@ -83,9 +83,9 @@ class ProgressionService:
 
     def __init__(
         self,
-        catalogue: ContentCatalogue,
-        paths: SqlitePathRepository,
-        assignments: SqliteAssignmentRepository,
+        catalogue: Catalogue,
+        paths: PathRepository,
+        assignments: AssignmentRepository,
         workspace_root: Path,
         *,
         profile_id: str = DEFAULT_PROFILE_ID,

@@ -19,6 +19,8 @@ A modular monolith / local CLI application with ports-and-adapters boundaries. O
 
 The domain must not import CLI, database, browser, process-runner, or provider SDK types.
 
+The application layer depends on small `typing.Protocol` ports defined in `hsf.application.ports`; concrete adapters satisfy them structurally. A single composition root, `hsf.runtime.Runtime`, is the only place that binds configuration and concrete adapters to the use cases, and every delivery adapter consumes it. See [module-boundaries.md](module-boundaries.md) for the enforced rules.
+
 ## Storage boundaries
 
 - **Catalogue:** version-controlled YAML/Markdown/assets; read-only to the runtime.

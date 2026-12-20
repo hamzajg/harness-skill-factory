@@ -13,8 +13,8 @@ import typer
 
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue, SkillRecord
-from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, emit_json, fail
-from hsf.config.settings import ConfigurationError, load_settings
+from hsf.cli.console import EXIT_CONTENT_ERROR, emit_json, fail
+from hsf.cli.session import load_catalogue
 from hsf.domain.models import Skill
 
 skills_app = typer.Typer(no_args_is_help=True, help="Browse the validated content catalogue.")
@@ -23,14 +23,7 @@ _JsonOption = Annotated[bool, typer.Option("--json", help="Emit stable, machine-
 
 
 def _load_catalogue() -> ContentCatalogue:
-    try:
-        settings = load_settings()
-    except ConfigurationError as exc:
-        fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
-    try:
-        return ContentCatalogue.load(settings.content_root)
-    except CatalogueError as exc:
-        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    return load_catalogue()
 
 
 @skills_app.command("list")

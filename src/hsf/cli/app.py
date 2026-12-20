@@ -20,7 +20,6 @@ from hsf import __version__
 from hsf.application.errors import AssignmentError
 from hsf.application.practice import CheckRunResult, SubmissionResult
 from hsf.catalogue.errors import CatalogueError
-from hsf.catalogue.repository import ContentCatalogue
 from hsf.cli.challenge import challenge_app
 from hsf.cli.console import (
     EXIT_CHECK_FAILED,
@@ -40,10 +39,10 @@ from hsf.config.settings import ConfigurationError, Settings, load_settings, ren
 from hsf.diagnostics import configure_logging
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import CheckEvidence
-from hsf.persistence.database import Database
 from hsf.runner.adapters import ENVIRONMENT_ALLOWLIST, default_registry
 from hsf.runner.errors import ConsentRequiredError, RunnerError
 from hsf.runner.service import ExecutionConsent
+from hsf.runtime import Runtime
 from hsf.workspace.errors import WorkspaceError
 
 app = typer.Typer(
@@ -91,17 +90,16 @@ def init(
     configure_logging(settings.log_level)
     wrote_config = _write_config(settings, force=force)
 
-    database = Database(settings.database_path)
-    applied = database.apply_migrations()
-    health = database.health_check()
+    runtime = Runtime(settings)
+    health = runtime.database.health_check()
 
     typer.echo(f"HSF home:       {settings.home_dir}")
     typer.echo(f"Config:         {settings.config_path} ({'written' if wrote_config else 'existing'})")
     typer.echo(f"Workspace root: {settings.workspace_root}")
     typer.echo(f"Content root:   {settings.content_root}")
     typer.echo(f"Database:       {settings.database_path}")
-    if applied:
-        typer.echo(f"Migrations:     applied {', '.join(applied)}")
+    if runtime.applied_migrations:
+        typer.echo(f"Migrations:     applied {', '.join(runtime.applied_migrations)}")
     else:
         typer.echo("Migrations:     already up to date")
 
@@ -133,15 +131,14 @@ def doctor(
     except ConfigurationError as exc:
         fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
 
-    database = Database(settings.database_path)
-    database.apply_migrations()
-    health = database.health_check()
+    runtime = Runtime(settings)
+    health = runtime.database.health_check()
 
     content_error: str | None = None
     skills = 0
     challenges = 0
     try:
-        catalogue = ContentCatalogue.load(settings.content_root)
+        catalogue = runtime.catalogue
     except CatalogueError as exc:
         content_error = str(exc)
     else:

@@ -83,6 +83,18 @@ class AiConsentRequiredError(AiError):
     """
 
 
+class HostAssessmentConsentRequiredError(AiError):
+    """Raised when learner source would be exposed to a host-managed model without consent.
+
+    The MCP host-managed assessment package releases captured submission files to
+    the learner's own AI coding host, which may run a remote model. HSF requires an
+    explicit, submission-scoped consent that matches the exact submission artifact
+    and the pinned challenge and rubric, and it never infers consent from merely
+    requesting the package. This is separate from :class:`AiConsentRequiredError`,
+    which governs HSF's own provider calls.
+    """
+
+
 class AiPolicyError(AiError):
     """Raised when a requested AI capability is not permitted by the practice mode.
 
@@ -120,6 +132,7 @@ __all__ = [
     "AssessmentNotFoundError",
     "AssignmentError",
     "AssignmentNotFoundError",
+    "HostAssessmentConsentRequiredError",
     "NoActiveAssignmentError",
     "NoEligibleChallengeError",
     "NoSelectedPathError",

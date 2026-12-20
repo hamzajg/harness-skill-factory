@@ -38,6 +38,23 @@ ASSESSMENT_PROMPT_VERSION: Final = "assessment/1"
 #: scope for M6).
 AiCapability = Literal["mentor", "hint", "review", "assessment"]
 
+#: Purpose value bound into a host-managed assessment consent, so a consent given
+#: for one interaction cannot be mistaken for another.
+HOST_MANAGED_ASSESSMENT_PURPOSE: Final = "host_managed_assessment"
+
+#: Fixed disclosure shown before source-bearing content is released to a host-managed
+#: model. It is honest about HSF's reach: HSF cannot determine or enforce the host's
+#: model provider, retention, or network routing.
+HOST_ASSESSMENT_DISCLOSURE: Final = (
+    "Host-managed assessment releases the captured submission files (within HSF's size and file limits), "
+    "the pinned challenge specification, the rubric, and the recorded deterministic evidence to your AI "
+    "coding host. Depending on how your host is configured, that content may be processed by a remote "
+    "model; HSF cannot determine, control, or guarantee your host's model provider, data retention, or "
+    "network routing. No secret, environment variable, unrelated workspace file, or absolute path is "
+    "included. Consent is bound to this exact submission, challenge version, and rubric; capturing a new "
+    "submission, or a change to the challenge or rubric, invalidates it."
+)
+
 #: Graduated hint levels, least to most revealing. Used to compare a requested
 #: level against the most the challenge approves.
 HINT_LEVEL_ORDER: Final[tuple[HintLevel, ...]] = ("none", "conceptual", "graduated", "solution-allowed")
@@ -150,6 +167,38 @@ class AiConsent:
         )
 
 
+@dataclass(frozen=True)
+class HostAssessmentConsent:
+    """Explicit, submission-scoped consent to expose learner source to a host-managed model.
+
+    This is deliberately separate from :class:`AiConsent`: that value governs HSF's
+    own provider calls, while this one governs a *host* coding assistant reading
+    source-bearing assessment content through MCP. It echoes the exact immutable
+    submission and assessment inputs, so the runtime can re-derive it and refuse any
+    release of different content than the learner agreed to. A change to the
+    submission (or its artifact digest), challenge version/digest, or rubric
+    version/digest invalidates the consent.
+    """
+
+    submission_id: str
+    manifest_digest: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    rubric_id: str
+    rubric_version: str
+    rubric_digest: str
+    purpose: str = HOST_MANAGED_ASSESSMENT_PURPOSE
+
+    def describe(self) -> str:
+        """Return a short, human-readable description of what will be exposed."""
+        return (
+            f"Host-managed assessment ({self.purpose}) of submission {self.submission_id} "
+            f"(challenge {self.challenge_id} v{self.challenge_version}, rubric {self.rubric_id} "
+            f"v{self.rubric_version}) will expose the captured files to your AI coding host."
+        )
+
+
 def hint_level_at_most(requested: HintLevel, approved: HintLevel) -> bool:
     """Return whether ``requested`` is no more revealing than ``approved``."""
     return HINT_LEVEL_ORDER.index(requested) <= HINT_LEVEL_ORDER.index(approved)
@@ -165,6 +214,8 @@ __all__ = [
     "ASSESSMENT_PROMPT_VERSION",
     "HINT_LEVEL_ORDER",
     "HINT_PROMPT_VERSION",
+    "HOST_ASSESSMENT_DISCLOSURE",
+    "HOST_MANAGED_ASSESSMENT_PURPOSE",
     "MENTOR_PROMPT_VERSION",
     "POLICY_BY_MODE",
     "REVIEW_PROMPT_VERSION",
@@ -174,6 +225,7 @@ __all__ = [
     "AiConsent",
     "AiPolicy",
     "AiProvenance",
+    "HostAssessmentConsent",
     "hint_level_at_most",
     "policy_for",
 ]

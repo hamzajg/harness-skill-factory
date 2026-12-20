@@ -69,7 +69,8 @@ Tools:
 | `hsf_submit` | captures a snapshot | Requires `confirm=true`; appends an immutable attempt. |
 | `hsf_get_assessment_context` | no | Existing submissions and check evidence only; no verdict. |
 | `hsf_get_assessment` | no | One stored, evidence-linked assessment by id. |
-| `hsf_get_assessment_package` | no | Bounded, read-only package to assess the submission in the host itself. |
+| `hsf_request_assessment_consent` | no | The disclosure and exact consent scope needed before releasing submission source. |
+| `hsf_get_assessment_package` | no | Bounded, read-only package to assess the submission in the host itself; requires consent. |
 | `hsf_record_assessment` | records an assessment | Requires `confirm=true`; validates and appends a host-produced draft. |
 | `hsf_continue` | records a decision | Resolves the next eligible challenge. |
 
@@ -93,6 +94,23 @@ confirmation:
 The server always re-derives its own per-run consent from the current assignment, so no caller can
 fabricate consent. Execution is an ordinary local subprocess running with the learner's permissions; it
 is **not** a hardened sandbox.
+
+### Assessment-package consent
+
+`hsf_get_assessment_package` releases the captured submission files to your AI coding host, which may
+process them with a remote model. It therefore requires explicit, submission-scoped consent:
+
+1. Call `hsf_request_assessment_consent`. It returns a disclosure, the exact submission, and the
+   consent scope (the submission, its artifact digest, and the pinned challenge and rubric versions and
+   digests). It is metadata only — it exposes no submission source, and calling it does not grant consent.
+2. Show the disclosure to the learner and ask for explicit approval.
+3. Re-call `hsf_get_assessment_package` with `confirm=true` and the returned scope as
+   `expected_consent`.
+
+The runtime re-derives consent from the resolved submission and rejects a missing or stale scope, so a
+new capture or a change to the challenge or rubric invalidates prior consent. HSF cannot determine or
+enforce your host's model provider, retention, or network routing; the disclosure says so. Metadata-only
+tools such as `hsf_get_assessment_context` and `hsf_get_assessment` never require this consent.
 
 ## Practice mode is a declared policy, not an enforced sandbox
 

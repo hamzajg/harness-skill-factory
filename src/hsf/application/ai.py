@@ -46,16 +46,19 @@ from hsf.application.errors import (
     AiProviderError,
     AiUnavailableError,
     AssignmentNotFoundError,
+    HostAssessmentConsentRequiredError,
     SubmissionNotAssessableError,
     SubmissionNotFoundError,
 )
 from hsf.application.ports import AiProvider, AssignmentRepository, Catalogue, SubmissionRepository
 from hsf.application.service import ProgressionService
 from hsf.artifacts.store import ArtifactStore
+from hsf.diagnostics import get_logger
 from hsf.domain.ai import (
     AI_DRAFT_SCHEMA_VERSION,
     ASSESSMENT_PROMPT_VERSION,
     HINT_PROMPT_VERSION,
+    HOST_MANAGED_ASSESSMENT_PURPOSE,
     MENTOR_PROMPT_VERSION,
     REVIEW_PROMPT_VERSION,
     AiCapability,
@@ -63,6 +66,7 @@ from hsf.domain.ai import (
     AiConsent,
     AiPolicy,
     AiProvenance,
+    HostAssessmentConsent,
     hint_level_at_most,
     policy_for,
 )
@@ -82,6 +86,8 @@ _MAX_TEXT_CHARS = 8000
 
 #: Evidence-reference prefixes the evaluator may cite.
 _ALLOWED_REF_PREFIXES = ("file:", "test:", EVIDENCE_REF_PREFIX, "explanation:", "artifact:")
+
+logger = get_logger(__name__)
 
 _MENTOR_SYSTEM = (
     "You are HSF's mentor capability. Explain concepts and ask guiding questions that help a learner reason "
@@ -378,15 +384,43 @@ class AiService:
 
     # -- Host-managed path -------------------------------------------------
 
-    def package(self, *, submission_id: str | None = None) -> AssessmentPackage:
+    def host_consent_request(self, *, submission_id: str | None = None) -> HostAssessmentConsent:
+        """Return the consent value a host must echo to be given the assessment package.
+
+        It is scoped to the exact immutable submission and the pinned challenge and
+        rubric it will be assessed against, and it needs no HSF-configured provider,
+        so the host-managed path stays available with AI unconfigured. Deriving this
+        value is metadata only: it exposes no submission source.
+        """
+        context = self._context(submission_id)
+        submission = self._require_submission(context)
+        return _host_consent(submission, context)
+
+    def package(
+        self,
+        *,
+        consent: HostAssessmentConsent | None,
+        submission_id: str | None = None,
+    ) -> AssessmentPackage:
         """Return the bounded, read-only assessment package for a host to analyse.
 
         This is the host-managed counterpart of the prompt the HSF-managed path
         sends to a provider: it contains the same pinned versions, rubric, evidence,
-        and bounded submission contents, and no secret.
+        and bounded submission contents, and no secret. Because it is source-bearing,
+        it refuses to build the package without an explicit, submission-scoped
+        :class:`HostAssessmentConsent` that matches the resolved context, so learner
+        source is never exposed to a host-managed model without informed consent.
         """
         context = self._context(submission_id)
         submission = self._require_submission(context)
+        self._require_host_consent(consent, submission, context)
+        # Record the consent provenance the moment learner source is released. The
+        # structured log stamps the time; only opaque identifiers and digests are
+        # written, never submission content, a secret, or a filesystem path.
+        logger.info(
+            "Released host-managed assessment package under consent: %s",
+            _host_consent(submission, context).describe(),
+        )
         files = self._submission_files(submission)
         evidence = self._evidence_for(submission)
         return AssessmentPackage(
@@ -697,6 +731,26 @@ class AiService:
                 "or content digest changed. Re-read the current context and consent again."
             )
 
+    def _require_host_consent(
+        self,
+        consent: HostAssessmentConsent | None,
+        submission: Submission,
+        context: _Context,
+    ) -> None:
+        """Refuse to build the source-bearing package without a matching host consent."""
+        if consent is None:
+            raise HostAssessmentConsentRequiredError(
+                "Releasing the captured submission to a host-managed assessment requires explicit consent. "
+                "Request the consent scope, present the disclosure to the learner, then re-request with the "
+                "echoed scope."
+            )
+        if consent != _host_consent(submission, context):
+            raise HostAssessmentConsentRequiredError(
+                "The supplied consent does not match the resolved submission and assessment inputs: the "
+                "submission, its artifact digest, or the challenge or rubric version changed. Re-request the "
+                "consent scope and confirm the current one again."
+            )
+
     def _guard_code(self, text: str, policy: AiPolicy) -> None:
         """Reject fenced implementation code when the practice mode forbids it.
 
@@ -725,6 +779,21 @@ def _approved_hint_level(challenge: Challenge) -> HintLevel:
     if policy is None or policy.hint_level is None:
         return "none"
     return policy.hint_level
+
+
+def _host_consent(submission: Submission, context: _Context) -> HostAssessmentConsent:
+    """Derive the required host-managed consent from one submission and its context."""
+    return HostAssessmentConsent(
+        submission_id=submission.id,
+        manifest_digest=submission.manifest_digest or "",
+        challenge_id=context.challenge.id,
+        challenge_version=context.challenge.version,
+        content_digest=submission.content_digest,
+        rubric_id=context.challenge.assessment.rubric,
+        rubric_version=context.rubric.version,
+        rubric_digest=context.rubric_digest,
+        purpose=HOST_MANAGED_ASSESSMENT_PURPOSE,
+    )
 
 
 def _system_prompt(base: str, policy: AiPolicy) -> str:

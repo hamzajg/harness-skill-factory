@@ -353,6 +353,41 @@ class PackageFileOutcome(_Contract):
     truncated: bool
 
 
+class HostAssessmentConsentScope(_Contract):
+    """The exact submission-scoped consent a host must echo to receive source-bearing content.
+
+    These values identify one specific release of learner source to a host-managed
+    model: the immutable submission, its artifact digest, and the pinned challenge
+    and rubric versions and digests it will be assessed against, plus the fixed
+    purpose. A caller echoes them back to confirm; the runtime re-derives its own
+    consent value, so these fields never authorize anything by themselves. A change
+    to the submission, challenge, or rubric invalidates the consent.
+    """
+
+    submission_id: str
+    manifest_digest: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    rubric_id: str
+    rubric_version: str
+    rubric_digest: str
+    purpose: str
+
+
+class HostAssessmentConsentRequest(_Contract):
+    """The disclosure and exact consent scope a host presents before requesting the package.
+
+    Metadata only: it names the submission and the pinned challenge and rubric and
+    carries the fixed disclosure, but no submission source, so a host may retrieve
+    it without source-sharing consent. Retrieving it never grants consent.
+    """
+
+    submission_id: str
+    disclosure: str
+    consent: HostAssessmentConsentScope
+
+
 class AssessmentPackageOutcome(_Contract):
     """The bounded, read-only package a host needs to assess the active submission itself (M6).
 
@@ -360,7 +395,8 @@ class AssessmentPackageOutcome(_Contract):
     path would send: the same pinned versions, rubric, evidence, and bounded
     submission contents, and no secret. It carries no writable path and no
     credential; the host returns a draft that HSF validates and records through
-    the same append-only assessment path.
+    the same append-only assessment path. Source-bearing: it is released only after
+    an explicit, submission-scoped :class:`HostAssessmentConsentScope` is echoed.
     """
 
     submission_id: str
@@ -415,6 +451,8 @@ __all__ = [
     "DeliverableSummary",
     "EvidenceSummary",
     "FindingOutcome",
+    "HostAssessmentConsentRequest",
+    "HostAssessmentConsentScope",
     "PackageCriterionOutcome",
     "PackageEvidenceOutcome",
     "PackageFileOutcome",

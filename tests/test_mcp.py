@@ -50,7 +50,8 @@ SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
 
 #: The tools the adapter ships. M6 adds the host-managed assessment flow
-#: (``hsf_get_assessment_package`` supply the exact artifacts, then
+#: (``hsf_request_assessment_consent`` supply the disclosure and scope,
+#: ``hsf_get_assessment_package`` supply the exact artifacts, then
 #: ``hsf_record_assessment`` validate and record a structured draft). This set is
 #: asserted exactly so a generic tool can never slip in.
 EXPECTED_TOOLS = {
@@ -61,6 +62,7 @@ EXPECTED_TOOLS = {
     "hsf_submit",
     "hsf_get_assessment_context",
     "hsf_get_assessment",
+    "hsf_request_assessment_consent",
     "hsf_get_assessment_package",
     "hsf_record_assessment",
     "hsf_continue",
@@ -120,6 +122,14 @@ def _provisioned_workspace() -> Path:
     assert opened.exit_code == 0
     page = Path(opened.stdout.split("Open this page in your browser: ", 1)[1].strip())
     return page.parent
+
+
+def _capture_submission() -> None:
+    """Activate the runner challenge, write a solution, and capture an immutable submission."""
+    _activate_second_challenge()
+    workspace = _provisioned_workspace()
+    (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    assert runner.invoke(app, ["submit"]).exit_code == 0
 
 
 def _resource_text(result: ReadResourceResult) -> str:
@@ -573,6 +583,110 @@ def test_assessment_detail_surfaces_ai_evaluator_provenance() -> None:
     assert detail.provider == "host-agent"
     assert detail.model == "host-model"
     assert detail.prompt_version == "host/1"
+
+
+# -- Host-managed assessment consent (Prompt 03) ----------------------------
+
+
+def test_request_assessment_consent_is_metadata_only() -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_request_assessment_consent", {})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    payload = result.structured_content
+    assert payload is not None
+    disclosure = payload["disclosure"].lower()
+    assert "remote" in disclosure
+    assert "cannot" in disclosure
+    scope = payload["consent"]
+    assert scope["purpose"] == "host_managed_assessment"
+    assert scope["submission_id"]
+    assert scope["manifest_digest"]
+    assert scope["rubric_version"]
+    # No submission source is present in the metadata-only response.
+    assert "linear_search" not in json.dumps(payload)
+
+
+def test_assessment_package_without_confirmation_is_denied() -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_get_assessment_package", {})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+    message = result.content[0].text.lower()
+    assert "consent" in message
+    assert "hsf_request_assessment_consent" in message
+
+
+def test_assessment_package_requires_the_echoed_scope() -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_get_assessment_package", {"confirm": True})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+    assert "consent scope" in result.content[0].text.lower()
+
+
+def test_assessment_package_rejects_a_stale_scope() -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        request = await client.call_tool("hsf_request_assessment_consent", {})
+        scope = dict(request.structured_content["consent"])
+        scope["manifest_digest"] = "0" * 64
+        return await client.call_tool("hsf_get_assessment_package", {"confirm": True, "expected_consent": scope})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+    assert "consent scope" in result.content[0].text.lower()
+
+
+def test_a_new_submission_invalidates_prior_consent() -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        request = await client.call_tool("hsf_request_assessment_consent", {})
+        scope = request.structured_content["consent"]
+        # A later capture becomes the active submission, so the earlier scope is stale.
+        assert runner.invoke(app, ["submit"]).exit_code == 0
+        return await client.call_tool("hsf_get_assessment_package", {"confirm": True, "expected_consent": scope})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+
+
+def test_assessment_package_is_released_with_matching_consent(tmp_path: Path) -> None:
+    _capture_submission()
+
+    async def script(client: Client) -> Any:
+        request = await client.call_tool("hsf_request_assessment_consent", {})
+        scope = request.structured_content["consent"]
+        return await client.call_tool("hsf_get_assessment_package", {"confirm": True, "expected_consent": scope})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    package = result.structured_content
+    assert package is not None
+    assert package["submission_id"]
+    assert package["rubric_digest"]
+    assert any(item["path"].endswith("solution.py") for item in package["files"])
+    # The released package still leaks no absolute path or secret.
+    blob = json.dumps(package)
+    assert str(tmp_path) not in blob
+    assert str(Path.home()) not in blob
 
 
 # -- Continuation -----------------------------------------------------------

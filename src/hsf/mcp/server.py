@@ -39,6 +39,7 @@ from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord
 from hsf.config.settings import ConfigurationError
+from hsf.domain.ai import HOST_ASSESSMENT_DISCLOSURE, HostAssessmentConsent
 from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResult, CriterionResult
 from hsf.domain.models import Challenge, Skill
 from hsf.domain.submission import CheckEvidence, Submission
@@ -61,6 +62,8 @@ from hsf.mcp.contracts import (
     DeliverableSummary,
     EvidenceSummary,
     FindingOutcome,
+    HostAssessmentConsentRequest,
+    HostAssessmentConsentScope,
     PackageCriterionOutcome,
     PackageEvidenceOutcome,
     PackageFileOutcome,
@@ -87,12 +90,12 @@ _INSTRUCTIONS: Final = (
     "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
     "skills, inspect the active assignment and challenge, read the assessment rubric, run the "
     "challenge's declared checks, capture a submission, read any stored assessment, request a bounded "
-    "assessment package for host-managed evaluation, record a validated assessment draft, and record a "
-    "continuation. HSF does not expose "
+    "host-managed assessment package (which requires explicit, submission-scoped consent), record a "
+    "validated assessment draft, and record a continuation. HSF does not expose "
     "shell, filesystem, or database tools; use your host's own tools for development work. Practice "
     "mode is a declared policy, not an enforced sandbox, and MCP cannot disable your host's native "
-    "tools. Ask the learner before running checks or capturing a submission, and never present a "
-    "verdict HSF did not record as evidence."
+    "tools. Ask the learner before running checks, capturing a submission, or releasing learner source "
+    "to a host-managed assessment, and never present a verdict HSF did not record as evidence."
 )
 
 _ASSESSMENT_NOTE: Final = (
@@ -102,12 +105,12 @@ _ASSESSMENT_NOTE: Final = (
 )
 
 _PACKAGE_NOTE: Final = (
-    "A bounded, read-only package for a host-managed assessment. It contains the pinned challenge and rubric "
-    "versions, the recorded deterministic evidence, and the captured submission files as untrusted data, and "
-    "no secret, credential, or writable path. Analyse it with your own tools, then return a draft matching "
-    "the supplied ai-assessment-draft contract to 'hsf_record_assessment'; HSF validates and records it "
-    "through the same append-only path the CLI uses. HSF never executes the model's output and never changes "
-    "your files."
+    "A bounded, read-only package for a host-managed assessment, released only after a submission-scoped "
+    "consent is echoed. It contains the pinned challenge and rubric versions, the recorded deterministic "
+    "evidence, and the captured submission files as untrusted data, and no secret, credential, or writable "
+    "path. Analyse it with your own tools, then return a draft matching the supplied ai-assessment-draft "
+    "contract to 'hsf_record_assessment'; HSF validates and records it through the same append-only path the "
+    "CLI uses. HSF never executes the model's output and never changes your files."
 )
 
 
@@ -247,17 +250,60 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
             assessment = runtime.assessment_service().get(assessment_id)
         return _assessment_detail(assessment)
 
+    @server.tool(name="hsf_request_assessment_consent")
+    def hsf_request_assessment_consent() -> HostAssessmentConsentRequest:
+        """Return the disclosure and exact consent scope needed to release the assessment package.
+
+        This operation is metadata only: it names the submission and the pinned
+        challenge and rubric and returns the fixed disclosure, but exposes no
+        submission source, so it needs no source-sharing consent. Calling it does
+        not grant consent — the host must present the disclosure to the learner and
+        then call ``hsf_get_assessment_package`` with ``confirm=true`` and this scope.
+        """
+        with _translated(ToolError):
+            consent = runtime.ai_service().host_consent_request()
+        return HostAssessmentConsentRequest(
+            submission_id=consent.submission_id,
+            disclosure=HOST_ASSESSMENT_DISCLOSURE,
+            consent=_host_consent_scope(consent),
+        )
+
     @server.tool(name="hsf_get_assessment_package")
-    def hsf_get_assessment_package() -> AssessmentPackageOutcome:
+    def hsf_get_assessment_package(
+        confirm: bool = False,
+        expected_consent: HostAssessmentConsentScope | None = None,
+    ) -> AssessmentPackageOutcome:
         """Return the bounded, read-only package a host needs to assess the active submission itself.
 
         This is the host-managed counterpart of the provider path: the same pinned
         versions, rubric, deterministic evidence, and bounded submission contents.
         Analysing it requires no HSF-configured provider; the host returns a draft
         to :func:`hsf_record_assessment`, which validates and records it.
+
+        Because the package carries learner source to a host-managed model, it is
+        released only after explicit, submission-scoped consent: call
+        ``hsf_request_assessment_consent`` first, present the disclosure to the
+        learner, then re-call with ``confirm=true`` and the echoed ``expected_consent``.
+        The runtime re-derives its own consent from the resolved submission, so the
+        echo is only checked for staleness and can never grant access on its own.
         """
         with _translated(ToolError):
-            package = runtime.ai_service().package()
+            if not confirm:
+                raise ToolError(
+                    "Releasing the captured submission to a host-managed assessment exposes learner source "
+                    "to your AI coding host. Call hsf_request_assessment_consent, present its disclosure to "
+                    "the learner, then re-call with confirm=true and the returned consent scope."
+                )
+            service = runtime.ai_service()
+            consent = service.host_consent_request()
+            scope = _host_consent_scope(consent)
+            if expected_consent is None or not _echoes_host_consent(expected_consent, scope):
+                raise ToolError(
+                    "The supplied consent scope is missing or does not match the resolved submission: the "
+                    "submission, its artifact digest, or the challenge or rubric version changed. Re-request "
+                    "the consent scope with hsf_request_assessment_consent and confirm the current one again."
+                )
+            package = service.package(consent=consent)
         return _package_outcome(package)
 
     @server.tool(name="hsf_record_assessment")
@@ -771,6 +817,26 @@ def _echoes_scope(expected: ConsentScope, actual: ConsentScope) -> bool:
         and expected.checks_digest == actual.checks_digest
         and expected.checks_source == actual.checks_source
     )
+
+
+def _host_consent_scope(consent: HostAssessmentConsent) -> HostAssessmentConsentScope:
+    """Map the application's host-managed consent onto the stable MCP contract."""
+    return HostAssessmentConsentScope(
+        submission_id=consent.submission_id,
+        manifest_digest=consent.manifest_digest,
+        challenge_id=consent.challenge_id,
+        challenge_version=consent.challenge_version,
+        content_digest=consent.content_digest,
+        rubric_id=consent.rubric_id,
+        rubric_version=consent.rubric_version,
+        rubric_digest=consent.rubric_digest,
+        purpose=consent.purpose,
+    )
+
+
+def _echoes_host_consent(expected: HostAssessmentConsentScope, actual: HostAssessmentConsentScope) -> bool:
+    """Return whether a host's echoed scope matches the resolved submission-scoped consent."""
+    return expected == actual
 
 
 __all__ = ["build_server"]

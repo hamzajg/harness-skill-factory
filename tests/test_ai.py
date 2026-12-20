@@ -23,10 +23,11 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email.message import Message
 from pathlib import Path
 
@@ -43,6 +44,7 @@ from hsf.application.errors import (
     AiPolicyError,
     AiProviderError,
     AiUnavailableError,
+    HostAssessmentConsentRequiredError,
 )
 from hsf.application.ports import (
     AiProvider,
@@ -61,6 +63,7 @@ from hsf.domain.ai import (
     AI_DRAFT_SCHEMA_VERSION,
     ASSESSMENT_PROMPT_VERSION,
     HINT_PROMPT_VERSION,
+    HOST_MANAGED_ASSESSMENT_PURPOSE,
     MENTOR_PROMPT_VERSION,
     AiCompletionRequest,
     AiCompletionResponse,
@@ -681,7 +684,7 @@ def test_host_managed_path_works_without_a_provider(tmp_path: Path) -> None:
     harness.new_submission()
     harness.add_evidence()
 
-    package = harness.service.package()
+    package = harness.service.package(consent=harness.service.host_consent_request())
     assert package.submission_id == "sub-1"
     assert package.files[0].path == "solution.py"
 
@@ -974,7 +977,7 @@ def test_package_pins_versions_and_carries_no_secret(tmp_path: Path) -> None:
     harness.new_submission()
     harness.add_evidence()
 
-    package = harness.service.package()
+    package = harness.service.package(consent=harness.service.host_consent_request())
 
     assert package.challenge_version == harness.challenge.challenge.version
     assert package.rubric_version == harness.challenge.rubric.version
@@ -984,6 +987,84 @@ def test_package_pins_versions_and_carries_no_secret(tmp_path: Path) -> None:
     assert [item.id for item in package.evidence] == ["ev-1"]
     rendered = json.dumps(package.instructions) + json.dumps([f.text for f in package.files])
     assert "sk-secret" not in rendered
+
+
+# -- Host-managed consent (M6 harden) ---------------------------------------
+
+
+def test_host_consent_request_needs_no_provider(tmp_path: Path) -> None:
+    harness = _harness(tmp_path, provider=None)
+    harness.new_submission()
+
+    consent = harness.service.host_consent_request()
+
+    assert consent.submission_id == "sub-1"
+    assert consent.manifest_digest == _SNAPSHOT_DIGEST
+    assert consent.challenge_id == support.DEMO_CHALLENGE_ID
+    assert consent.challenge_version == harness.challenge.challenge.version
+    assert consent.content_digest == harness.assignment.content_digest
+    assert consent.rubric_id == harness.challenge.challenge.assessment.rubric
+    assert consent.rubric_version == harness.challenge.rubric.version
+    assert consent.rubric_digest == harness.challenge.rubric_digest
+    assert consent.purpose == HOST_MANAGED_ASSESSMENT_PURPOSE
+
+
+def test_package_is_denied_without_consent(tmp_path: Path) -> None:
+    harness = _harness(tmp_path, provider=None)
+    harness.new_submission()
+
+    with pytest.raises(HostAssessmentConsentRequiredError):
+        harness.service.package(consent=None)
+
+
+def test_package_rejects_consent_bound_to_different_inputs(tmp_path: Path) -> None:
+    harness = _harness(tmp_path, provider=None)
+    harness.new_submission()
+    consent = harness.service.host_consent_request()
+
+    with pytest.raises(HostAssessmentConsentRequiredError):
+        harness.service.package(consent=replace(consent, manifest_digest="0" * 64))
+    with pytest.raises(HostAssessmentConsentRequiredError):
+        harness.service.package(consent=replace(consent, rubric_digest="0" * 64))
+    with pytest.raises(HostAssessmentConsentRequiredError):
+        harness.service.package(consent=replace(consent, challenge_version="9.9.9"))
+
+
+def test_package_consent_is_invalidated_by_a_new_submission(tmp_path: Path) -> None:
+    harness = _harness(tmp_path, provider=None)
+    harness.new_submission(submission_id="sub-1")
+    consent = harness.service.host_consent_request()
+
+    # A later submission becomes the active one, so the earlier consent no longer resolves.
+    harness.new_submission(submission_id="sub-2")
+
+    with pytest.raises(HostAssessmentConsentRequiredError):
+        harness.service.package(consent=consent)
+
+
+def test_package_bounds_oversized_file_text(tmp_path: Path) -> None:
+    harness = _harness(tmp_path, provider=None, artifacts=_FakeArtifacts({"solution.py": "x" * 25000}))
+    harness.new_submission()
+
+    package = harness.service.package(consent=harness.service.host_consent_request())
+
+    assert package.files[0].truncated is True
+    assert len(package.files[0].text) == 20000
+
+
+def test_package_release_is_recorded_with_provenance(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    harness = _harness(tmp_path, provider=None)
+    harness.new_submission()
+    consent = harness.service.host_consent_request()
+
+    with caplog.at_level(logging.INFO, logger="hsf.application.ai"):
+        harness.service.package(consent=consent)
+
+    record = next(r for r in caplog.records if "host-managed assessment package" in r.getMessage())
+    assert "sub-1" in record.getMessage()
+    assert HOST_MANAGED_ASSESSMENT_PURPOSE in record.getMessage()
+    # The structured log stamps the moment learner source was released.
+    assert record.created > 0
 
 
 # -- Ports ------------------------------------------------------------------

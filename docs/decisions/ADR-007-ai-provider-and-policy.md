@@ -28,6 +28,7 @@ Provider SDKs, network clients, and API keys are infrastructure concerns, so the
 - **Qualitative only, append-only.** AI can supply qualitative criterion judgements and findings only. They are recorded through the same append-only `AssessmentService` the deterministic path uses and are distinguishable by `origin`, so an AI result can never rewrite deterministic evidence, files, canonical content, or progression, and reassessment preserves history.
 - **Provenance without secrets.** The recorded assessment carries the evaluator's `provider`, `model`, and `prompt_version`; never an API key.
 - **Host-managed parity.** A host coding assistant may run the assessment itself and return a draft; `AiService.record_assessment` validates and records it through the same contract and the same append-only path, so HSF-managed and host-managed results are compatible.
+- **Separate consent for releasing learner source to a host.** Handing an assessment package (the captured submission files plus the challenge, rubric, and deterministic evidence) to a host coding assistant exposes learner source to a model HSF does not control, so it is a distinct capability with a distinct consent. `hsf.domain.ai.HostAssessmentConsent` is a dedicated value, never the HSF-managed `AiConsent`, bound to the submission ID, its immutable manifest digest and content digest, the challenge version and digest, and the rubric ID, version, and digest, under `purpose = host_managed_assessment`. `AiService.package` refuses without a consent that equals the freshly resolved one, so a new submission, or a changed challenge or rubric, invalidates a prior consent. Metadata-only retrieval (`assessment context`, `assessment`) stays consent-free. The MCP surface splits the flow into a metadata-only `hsf_request_assessment_consent` (returns the disclosure and the scope, grants nothing) and a consent-gated `hsf_get_assessment_package` that requires `confirm=true` and the echoed scope, re-deriving the consent server-side so consent can never be inferred from the retrieval call itself.
 - **Policy is a declared limit, not a sandbox.** The practice-mode policy is enforced at the HSF boundary (the HSF call is refused). HSF explicitly does not claim it can stop a separate, unrestricted host agent from editing files, and the code and documentation say so.
 
 ## Alternatives considered
@@ -36,11 +37,13 @@ Provider SDKs, network clients, and API keys are infrastructure concerns, so the
 - **Letting AI adjust scores, files, or progression.** Rejected: it would make AI the authority for objectively verifiable correctness and violate the append-only, evidence-linked assessment model.
 - **Persisting the provider configuration, including the key, in `config.toml` or the database.** Rejected: it would risk a secret in the progress database, reports, or snapshots.
 - **Claiming the practice-mode policy is a sandbox.** Rejected: it would overstate a boundary HSF cannot enforce against a host agent.
+- **Reusing the HSF-managed `AiConsent` as host consent.** Rejected: the HSF-managed consent authorizes HSF's own call to a provider it configured, whereas the host path releases learner source to a model HSF cannot see; conflating them would let one capability's consent silently authorize the other. The host path gets its own value bound to the submission identity and the assessment inputs.
 
 ## Consequences
 
 - Enabling AI requires no schema migration beyond the evaluator provenance already recorded in M5 and no new dependency.
 - The practice-mode policy is honest about its reach: it governs HSF's own calls and is documented as a limit that cannot constrain a separate host agent.
 - Consent is per call and echoes the exact context, so a learner sees what will be sent before any transfer.
+- Host-managed package release is a two-step interaction: the learner sees the disclosure and the exact scope, and the package is released only when the echoed scope still matches the resolved submission and assessment inputs.
 - A future provider (a different vendor, a local model, or a strong fake in tests) is added by implementing one port; no use case changes.
 - Deterministic correctness remains independent of any model, satisfying the "AI is optional" and "AI is never the sole authority" rules.

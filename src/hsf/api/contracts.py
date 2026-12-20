@@ -18,6 +18,19 @@ from pydantic import BaseModel, ConfigDict
 #: A progression decision a client may record against the active assignment.
 DecisionAction = Literal["continue", "skip", "revisit", "abandon"]
 
+#: How completely a review was carried out (mirrors the assessment domain).
+AssessmentStatus = Literal["complete", "partial", "failed", "not_run"]
+
+#: The rubric's overall judgement, kept separate from any numeric score.
+AssessmentVerdict = Literal["meets_expectations", "needs_revision", "insufficient_evidence", "not_determined"]
+
+#: Whether a criterion was judged, or deliberately left unjudged (never a zero).
+CriterionStatus = Literal["assessed", "not_assessed"]
+
+#: Where a criterion result came from: recorded evidence or evaluator judgement.
+CriterionOriginValue = Literal["deterministic", "qualitative"]
+
+
 #: The derived progression state of one challenge (mirrors the engine's enum).
 ChallengeState = Literal[
     "not_started",
@@ -290,12 +303,87 @@ class EvidenceSummary(_Dto):
     output_truncated: bool = False
 
 
-class AssessmentResponse(_Dto):
-    """Existing learner evidence and submission status for one assignment.
+class CriterionOutcome(_Dto):
+    """One rubric criterion's outcome within a stored assessment.
 
-    This is a read-only aggregation of what has already been recorded. It carries
-    no verdict, score, or assessment result: HSF exposes deterministic evidence
-    only, and any assessment is derived elsewhere from it.
+    ``origin`` keeps a deterministic, evidence-backed result distinguishable from
+    a qualitative judgement, and a ``not_assessed`` criterion carries no score.
+    """
+
+    criterion_id: str
+    status: CriterionStatus
+    origin: CriterionOriginValue
+    score: int | None = None
+    summary: str | None = None
+    evidence_refs: tuple[str, ...] = ()
+    reason_not_assessed: str | None = None
+
+
+class CompetencyOutcome(_Dto):
+    """A competency-level reporting rollup derived from criterion results."""
+
+    competency_id: str
+    weight: float
+    assessed_weight: float
+    status: CriterionStatus
+    weighted_mean: float | None = None
+
+
+class FindingOutcome(_Dto):
+    """An observation about the submission, with its evidence references."""
+
+    finding_id: str
+    severity: str
+    observation: str
+    evidence_refs: tuple[str, ...] = ()
+    interpretation: str | None = None
+    recommendation: str | None = None
+
+
+class ScoreOutcome(_Dto):
+    """The optional single numeric score, with its method and scale maximum."""
+
+    earned: float
+    maximum: float
+    method: str
+
+
+class AssessmentDetail(_Dto):
+    """One stored, evidence-linked assessment of an immutable submission.
+
+    This is the same stored record the CLI and MCP surfaces return, so every
+    adapter agrees on one result. It is pinned to the exact challenge and rubric
+    it was scored against and carries no workspace path or artifact reference.
+    """
+
+    assessment_id: str
+    submission_id: str
+    assignment_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    manifest_digest: str
+    rubric_id: str
+    rubric_version: str
+    rubric_digest: str
+    assessed_at: str
+    status: AssessmentStatus
+    verdict: AssessmentVerdict | None = None
+    engine_version: str
+    criteria: tuple[CriterionOutcome, ...] = ()
+    competencies: tuple[CompetencyOutcome, ...] = ()
+    findings: tuple[FindingOutcome, ...] = ()
+    limitations: tuple[str, ...] = ()
+    score_summary: ScoreOutcome | None = None
+
+
+class AssessmentResponse(_Dto):
+    """Existing evidence, submission status, and stored assessments for a submission.
+
+    Read-only aggregation of what has already been recorded: the immutable
+    submission, its bound check evidence, and every evidence-linked assessment
+    that references it (oldest first). The assessments are the same stored records
+    the CLI and MCP surfaces return, so every adapter agrees on one result.
     """
 
     assignment_id: str
@@ -306,6 +394,7 @@ class AssessmentResponse(_Dto):
     submission_id: str
     submissions: tuple[SubmissionSummary, ...] = ()
     evidence: tuple[EvidenceSummary, ...] = ()
+    assessments: tuple[AssessmentDetail, ...] = ()
     note: str
 
 
@@ -348,15 +437,22 @@ class ErrorResponse(_Dto):
 
 
 __all__ = [
+    "AssessmentDetail",
     "AssessmentResponse",
+    "AssessmentStatus",
+    "AssessmentVerdict",
     "AssignmentResponse",
     "ChallengeState",
     "ChallengeSummary",
     "CheckOutcome",
     "CheckRunRequest",
     "CheckRunResponse",
+    "CompetencyOutcome",
     "CompetencySummary",
     "ConsentScope",
+    "CriterionOriginValue",
+    "CriterionOutcome",
+    "CriterionStatus",
     "DecisionAction",
     "DecisionRequest",
     "DecisionResponse",
@@ -364,10 +460,12 @@ __all__ = [
     "ErrorDetail",
     "ErrorResponse",
     "EvidenceSummary",
+    "FindingOutcome",
     "HealthResponse",
     "PathResponse",
     "ProgressEntry",
     "ProgressResponse",
+    "ScoreOutcome",
     "SkillDetail",
     "SkillList",
     "SkillSummary",

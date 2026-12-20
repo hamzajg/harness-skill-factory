@@ -80,7 +80,19 @@ def write_demo_catalogue(
     )
     if include_problem:
         (challenge_dir / "problem.md").write_text(problem, encoding="utf-8")
-    (challenge_dir / "rubric.yaml").write_text("version: 1.0.0\n", encoding="utf-8")
+    (challenge_dir / "rubric.yaml").write_text(
+        "version: 1.0.0\n"
+        "scale:\n"
+        "  min: 0\n"
+        "  max: 4\n"
+        "criteria:\n"
+        "  - id: criterion-one\n"
+        "    title: Criterion one\n"
+        "    competency_id: comp\n"
+        "    weight: 1.0\n"
+        "    expectation: Meets the stated expectation.\n",
+        encoding="utf-8",
+    )
     return root
 
 

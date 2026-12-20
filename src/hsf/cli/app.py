@@ -6,20 +6,26 @@ M3 adds workspace provisioning and the local HTML challenge page.
 M4 adds deterministic check execution (``hsf test``) and immutable submission
 capture (``hsf submit``). M4.4 adds the MCP adapter (``hsf mcp serve``) for
 MCP-compatible AI coding hosts. M4.5 adds the local REST service (``hsf serve``)
-for local web clients. Assessment and AI commands arrive with the milestones
-that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
+for local web clients. M5 adds the evidence-linked assessment surface
+(``hsf review`` records an assessment; ``hsf report`` displays or exports one).
+AI-assisted commands arrive with the milestone that owns them (see
+``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
 
+import json
 import webbrowser
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+from pydantic import ValidationError
 
 from hsf import __version__
-from hsf.application.errors import AssignmentError
+from hsf.application.assessment import AssessmentService, CriterionJudgement
+from hsf.application.errors import AssessmentNotFoundError, AssignmentError
 from hsf.application.practice import CheckRunResult, SubmissionResult
 from hsf.catalogue.errors import CatalogueError
 from hsf.cli.challenge import challenge_app
@@ -36,11 +42,17 @@ from hsf.cli.console import (
 from hsf.cli.mcp import mcp_app
 from hsf.cli.path import path_app
 from hsf.cli.serve import serve
-from hsf.cli.session import open_practice_service, open_service, open_workspace_service
+from hsf.cli.session import (
+    open_assessment_service,
+    open_practice_service,
+    open_service,
+    open_workspace_service,
+)
 from hsf.cli.skills import skills_app
 from hsf.cli.storage import storage_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
+from hsf.domain.assessment import Assessment
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import CheckEvidence
 from hsf.runner.adapters import ENVIRONMENT_ALLOWLIST, default_registry
@@ -528,3 +540,152 @@ def _submission_payload(result: SubmissionResult) -> dict[str, Any]:
         "exclusions": list(submission.exclusions),
         "evidence": [_check_payload(item) for item in result.evidence],
     }
+
+
+@app.command("review")
+def review(
+    judgements: Annotated[
+        Path | None,
+        typer.Option(
+            "--judgements",
+            help="JSON file of manually supplied criterion judgements to record with the deterministic evidence.",
+        ),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Assess the active assignment's latest submission against its rubric.
+
+    Deterministic criterion results are derived only from check evidence bound to
+    that exact snapshot. Manually supplied qualitative results come from
+    ``--judgements``; a criterion with no judgement is recorded as
+    ``not_assessed`` rather than as a zero. The assessment is appended and never
+    overwrites an earlier one (M5).
+    """
+    supplied = () if judgements is None else _load_judgements(judgements)
+    progression = open_service()
+    service = open_assessment_service()
+    try:
+        view = progression.active()
+        assessment = service.review_latest(view.assignment.id, judgements=supplied)
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        emit_json(_assessment_payload(assessment))
+        return
+    _print_assessment(assessment)
+
+
+@app.command("report")
+def report(
+    assessment_id: Annotated[
+        str | None,
+        typer.Argument(help="Assessment id. Defaults to the latest assessment for the active assignment."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the assessment as JSON to this path instead of printing a summary."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Display one recorded assessment, or export it as JSON with '--out'."""
+    service = open_assessment_service()
+    try:
+        assessment = _resolve_assessment(service, assessment_id)
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    payload = _assessment_payload(assessment)
+    if out is not None:
+        try:
+            out.write_text(json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+        except OSError as exc:
+            fail(f"Could not write report to {out}: {exc}", code=EXIT_STATE_ERROR)
+        typer.echo(f"Wrote assessment {assessment.id} to {out}.")
+        return
+    if as_json:
+        emit_json(payload)
+        return
+    _print_assessment(assessment)
+
+
+def _resolve_assessment(service: AssessmentService, assessment_id: str | None) -> Assessment:
+    """Resolve one assessment by id, or the latest for the active assignment."""
+    if assessment_id is not None:
+        return service.get(assessment_id)
+    view = open_service().active()
+    latest = service.latest_for_assignment(view.assignment.id)
+    if latest is None:
+        raise AssessmentNotFoundError(
+            "No assessment has been recorded for the active assignment. Run 'hsf review' first."
+        )
+    return latest
+
+
+def _load_judgements(path: Path) -> tuple[CriterionJudgement, ...]:
+    """Load manually supplied criterion judgements from a JSON array.
+
+    This is the narrow, typed way the CLI accepts qualitative results: every entry
+    must satisfy :class:`CriterionJudgement`, so a deterministic judgement still
+    has to cite evidence the assessment engine can verify and a qualitative one
+    still has to carry an explanation. Untyped text or maps are rejected.
+    """
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        fail(f"Could not read judgements file {path}: {exc}", code=EXIT_STATE_ERROR)
+    except json.JSONDecodeError as exc:
+        fail(f"Judgements file {path} is not valid JSON: {exc}", code=EXIT_STATE_ERROR)
+    if not isinstance(raw, list):
+        fail(f"Judgements file {path} must contain a JSON array of criterion judgements.", code=EXIT_STATE_ERROR)
+    try:
+        return tuple(CriterionJudgement.model_validate(item) for item in raw)
+    except ValidationError as exc:
+        fail(f"Judgements file {path} is invalid: {exc}", code=EXIT_STATE_ERROR)
+
+
+def _assessment_payload(assessment: Assessment) -> dict[str, Any]:
+    """Serialize one stored assessment to a stable JSON object."""
+    return assessment.model_dump(mode="json")
+
+
+def _print_assessment(assessment: Assessment) -> None:
+    """Print a compact, human-readable assessment report."""
+    typer.echo(
+        f"Assessment {assessment.id} for {assessment.challenge_id} "
+        f"(assignment {assessment.assignment_id}, submission {assessment.submission_id})."
+    )
+    typer.echo(
+        f"  Status: {assessment.status}   Verdict: {assessment.verdict or 'not_determined'}   "
+        f"Rubric: {assessment.rubric_id} v{assessment.rubric_version}"
+    )
+    if assessment.score_summary is not None:
+        summary = assessment.score_summary
+        typer.echo(f"  Score: {summary.earned:.2f} / {summary.maximum:.0f} ({summary.method})")
+    typer.echo("  Criteria:")
+    for criterion in assessment.criteria:
+        if criterion.status == "assessed":
+            typer.echo(f"    [{criterion.origin}] {criterion.criterion_id}: {criterion.score}")
+        else:
+            reason = criterion.reason_not_assessed or "not assessed"
+            typer.echo(f"    [{criterion.origin}] {criterion.criterion_id}: not assessed ({reason})")
+    if assessment.competencies:
+        typer.echo("  Competencies:")
+        for competency in assessment.competencies:
+            mean = "-" if competency.weighted_mean is None else f"{competency.weighted_mean:.2f}"
+            typer.echo(
+                f"    {competency.competency_id}: {competency.status} "
+                f"(weight {competency.weight:.2f}, assessed {competency.assessed_weight:.2f}, mean {mean})"
+            )
+    if assessment.findings:
+        typer.echo("  Findings:")
+        for finding in assessment.findings:
+            typer.echo(f"    [{finding.severity}] {finding.observation}")
+    if assessment.limitations:
+        typer.echo("  Limitations:")
+        for limitation in assessment.limitations:
+            typer.echo(f"    - {limitation}")

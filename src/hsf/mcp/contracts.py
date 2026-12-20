@@ -213,12 +213,88 @@ class EvidenceSummary(_Contract):
     output_truncated: bool = False
 
 
-class AssessmentContext(_Contract):
-    """Existing learner evidence and submission status for the active assignment.
+class CriterionOutcome(_Contract):
+    """One rubric criterion's outcome within a stored assessment.
 
-    This is a read-only aggregation of what has already been recorded. It carries
-    no verdict, score, or assessment result: HSF exposes deterministic evidence
-    only, and any assessment is derived elsewhere from it.
+    ``origin`` keeps a deterministic, evidence-backed result distinguishable from
+    a qualitative judgement, and a ``not_assessed`` criterion carries no score.
+    """
+
+    criterion_id: str
+    status: str
+    origin: str
+    score: int | None = None
+    summary: str | None = None
+    evidence_refs: tuple[str, ...] = ()
+    reason_not_assessed: str | None = None
+
+
+class CompetencyOutcome(_Contract):
+    """A competency-level reporting rollup derived from criterion results."""
+
+    competency_id: str
+    weight: float
+    assessed_weight: float
+    status: str
+    weighted_mean: float | None = None
+
+
+class FindingOutcome(_Contract):
+    """An observation about the submission, with its evidence references."""
+
+    finding_id: str
+    severity: str
+    observation: str
+    evidence_refs: tuple[str, ...] = ()
+    interpretation: str | None = None
+    recommendation: str | None = None
+
+
+class ScoreOutcome(_Contract):
+    """The optional single numeric score, with its method and scale maximum."""
+
+    earned: float
+    maximum: float
+    method: str
+
+
+class AssessmentDetail(_Contract):
+    """One stored, evidence-linked assessment of an immutable submission.
+
+    This is the same stored record the CLI and REST surfaces return, so every
+    adapter agrees on one result. It is pinned to the exact challenge and rubric
+    it was scored against and carries no workspace path or artifact reference.
+    """
+
+    assessment_id: str
+    submission_id: str
+    assignment_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    manifest_digest: str
+    rubric_id: str
+    rubric_version: str
+    rubric_digest: str
+    assessed_at: str
+    status: str
+    verdict: str | None = None
+    engine_version: str
+    criteria: tuple[CriterionOutcome, ...] = ()
+    competencies: tuple[CompetencyOutcome, ...] = ()
+    findings: tuple[FindingOutcome, ...] = ()
+    limitations: tuple[str, ...] = ()
+    score_summary: ScoreOutcome | None = None
+
+
+class AssessmentContext(_Contract):
+    """Existing evidence, submission status, and stored assessments for the active assignment.
+
+    This is a read-only aggregation of what has already been recorded: the
+    submissions, their bound check evidence, and every evidence-linked assessment
+    that references the assignment (oldest first). The assessments are the same
+    stored records the CLI and REST surfaces return; this tool derives no new
+    verdict.
     """
 
     assignment_id: str
@@ -228,6 +304,7 @@ class AssessmentContext(_Contract):
     status: str
     submissions: tuple[SubmissionSummary, ...] = ()
     evidence: tuple[EvidenceSummary, ...] = ()
+    assessments: tuple[AssessmentDetail, ...] = ()
     note: str
 
 
@@ -244,17 +321,22 @@ class ContinueOutcome(_Contract):
 
 __all__ = [
     "AssessmentContext",
+    "AssessmentDetail",
     "AssignmentStatus",
     "ChallengeInfo",
     "ChallengeSummary",
     "CheckOutcome",
     "CheckRunOutcome",
+    "CompetencyOutcome",
     "CompetencySummary",
     "ConsentScope",
     "ContinueOutcome",
+    "CriterionOutcome",
     "DecisionSummary",
     "DeliverableSummary",
     "EvidenceSummary",
+    "FindingOutcome",
+    "ScoreOutcome",
     "SkillContext",
     "SkillList",
     "SkillSummary",

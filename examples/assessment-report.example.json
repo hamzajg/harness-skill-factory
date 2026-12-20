@@ -1,9 +1,15 @@
 {
   "id": "assessment-example-001",
+  "schema_version": "1.0.0",
   "submission_id": "submission-example-001",
   "assignment_id": "assignment-example-001",
   "challenge_id": "cs-fnd-002",
   "challenge_version": "1.0.0",
+  "content_digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "manifest_digest": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+  "rubric_id": "rubric.yaml",
+  "rubric_version": "1.0.0",
+  "rubric_digest": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
   "assessed_at": "2026-12-19T14:00:00Z",
   "status": "partial",
   "verdict": "needs_revision",
@@ -17,17 +23,53 @@
     {
       "criterion_id": "functional-correctness",
       "status": "assessed",
+      "origin": "deterministic",
       "score": 3,
-      "summary": "The supplied test evidence passed for the required examples.",
+      "summary": "The recorded canonical test run passed for the required examples.",
       "evidence_refs": ["test:linear-search-tests"]
+    },
+    {
+      "criterion_id": "implementation-constraints",
+      "status": "not_assessed",
+      "origin": "qualitative",
+      "score": null,
+      "summary": "No evaluator judgement was supplied for the implementation constraints.",
+      "evidence_refs": [],
+      "reason_not_assessed": "No qualitative evaluation supplied in this review."
     },
     {
       "criterion_id": "complexity-analysis",
       "status": "not_assessed",
+      "origin": "qualitative",
       "score": null,
       "summary": "No explanation file was available in the captured submission.",
       "evidence_refs": [],
       "reason_not_assessed": "Required deliverable missing."
+    },
+    {
+      "criterion_id": "testing-and-explanation",
+      "status": "not_assessed",
+      "origin": "qualitative",
+      "score": null,
+      "summary": "No evaluator judgement was supplied for the tests and explanation.",
+      "evidence_refs": [],
+      "reason_not_assessed": "No qualitative evaluation supplied in this review."
+    }
+  ],
+  "competencies": [
+    {
+      "competency_id": "algorithm-implementation",
+      "weight": 0.75,
+      "assessed_weight": 0.35,
+      "status": "assessed",
+      "weighted_mean": 3.0
+    },
+    {
+      "competency_id": "algorithm-analysis",
+      "weight": 0.25,
+      "assessed_weight": 0.0,
+      "status": "not_assessed",
+      "weighted_mean": null
     }
   ],
   "findings": [
@@ -41,6 +83,12 @@
     }
   ],
   "limitations": [
-    "Illustrative example only; no real learner code or test run was evaluated."
-  ]
+    "Illustrative example only; no real learner code or test run was evaluated.",
+    "Qualitative criteria were left unassessed, so the verdict is insufficient evidence for a pass."
+  ],
+  "score_summary": {
+    "earned": 3.0,
+    "maximum": 4.0,
+    "method": "weighted-mean-of-assessed-criteria"
+  }
 }

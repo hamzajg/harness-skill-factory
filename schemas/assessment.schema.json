@@ -2,23 +2,34 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://harness-skill-factory.dev/schemas/assessment.schema.json",
   "title": "HSF Assessment",
+  "description": "An immutable, evidence-linked evaluation record for one immutable submission, pinned to the exact challenge version, content digest, and rubric it was scored against (M5).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "id",
+    "schema_version",
     "submission_id",
     "assignment_id",
     "challenge_id",
     "challenge_version",
+    "content_digest",
+    "manifest_digest",
+    "rubric_id",
+    "rubric_version",
+    "rubric_digest",
     "assessed_at",
     "status",
     "evaluator",
     "criteria",
+    "competencies",
     "findings",
     "limitations"
   ],
   "properties": {
     "id": {
+      "type": "string"
+    },
+    "schema_version": {
       "type": "string"
     },
     "submission_id": {
@@ -31,6 +42,23 @@
       "type": "string"
     },
     "challenge_version": {
+      "type": "string"
+    },
+    "content_digest": {
+      "description": "The challenge content digest the submission was attempted at, so a deterministic result can never be attributed to another challenge version.",
+      "type": "string"
+    },
+    "manifest_digest": {
+      "description": "The verified digest of the immutable submission's captured file set.",
+      "type": "string"
+    },
+    "rubric_id": {
+      "type": "string"
+    },
+    "rubric_version": {
+      "type": "string"
+    },
+    "rubric_digest": {
       "type": "string"
     },
     "assessed_at": {
@@ -90,7 +118,8 @@
         "additionalProperties": false,
         "required": [
           "criterion_id",
-          "status"
+          "status",
+          "origin"
         ],
         "properties": {
           "criterion_id": {
@@ -102,13 +131,19 @@
               "not_assessed"
             ]
           },
+          "origin": {
+            "description": "Where the result came from. A deterministic result is derived from recorded execution evidence; a qualitative result is evaluator judgement. Keeping them distinguishable means an AI opinion can never be presented as a deterministic fact.",
+            "enum": [
+              "deterministic",
+              "qualitative"
+            ]
+          },
           "score": {
+            "description": "Integer score on the rubric's declared scale (0-4 for the seed rubrics unless a rubric declares otherwise).",
             "type": [
               "integer",
               "null"
-            ],
-            "minimum": 0,
-            "maximum": 4
+            ]
           },
           "summary": {
             "type": "string"
@@ -121,6 +156,43 @@
           },
           "reason_not_assessed": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "competencies": {
+      "description": "A reporting rollup derived by grouping criteria by competency_id and summing their weights. Nothing declares competency weighting a second time.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "competency_id",
+          "weight",
+          "assessed_weight",
+          "status"
+        ],
+        "properties": {
+          "competency_id": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          },
+          "assessed_weight": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "assessed",
+              "not_assessed"
+            ]
+          },
+          "weighted_mean": {
+            "type": [
+              "number",
+              "null"
+            ]
           }
         }
       }
@@ -179,6 +251,11 @@
         "null"
       ],
       "additionalProperties": false,
+      "required": [
+        "earned",
+        "maximum",
+        "method"
+      ],
       "properties": {
         "earned": {
           "type": "number"

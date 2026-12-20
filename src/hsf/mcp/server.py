@@ -37,21 +37,27 @@ from hsf.application.service import AssignmentView
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord
+from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResult, CriterionResult
 from hsf.domain.models import Challenge, Skill
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.mcp.contracts import (
     AssessmentContext,
+    AssessmentDetail,
     AssignmentStatus,
     ChallengeInfo,
     ChallengeSummary,
     CheckOutcome,
     CheckRunOutcome,
+    CompetencyOutcome,
     CompetencySummary,
     ConsentScope,
     ContinueOutcome,
+    CriterionOutcome,
     DecisionSummary,
     DeliverableSummary,
     EvidenceSummary,
+    FindingOutcome,
+    ScoreOutcome,
     SkillContext,
     SkillList,
     SkillSummary,
@@ -73,7 +79,8 @@ _ERROR_LIMIT: Final = 600
 _INSTRUCTIONS: Final = (
     "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
     "skills, inspect the active assignment and challenge, read the assessment rubric, run the "
-    "challenge's declared checks, capture a submission, and record a continuation. HSF does not expose "
+    "challenge's declared checks, capture a submission, read any stored assessment, and record a "
+    "continuation. HSF does not expose "
     "shell, filesystem, or database tools; use your host's own tools for development work. Practice "
     "mode is a declared policy, not an enforced sandbox, and MCP cannot disable your host's native "
     "tools. Ask the learner before running checks or capturing a submission, and never present a "
@@ -81,8 +88,9 @@ _INSTRUCTIONS: Final = (
 )
 
 _ASSESSMENT_NOTE: Final = (
-    "Deterministic evidence and submission status only. HSF records no assessment verdict here; any "
-    "assessment must cite this evidence and is produced by a later milestone."
+    "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "
+    "is recorded by 'hsf review' and pinned to the exact challenge and rubric it was scored against; these "
+    "tools never derive a new verdict."
 )
 
 
@@ -207,12 +215,20 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
 
     @server.tool(name="hsf_get_assessment_context")
     def hsf_get_assessment_context() -> AssessmentContext:
-        """Return existing submissions and check evidence for the active assignment."""
+        """Return existing submissions, check evidence, and stored assessments for the active assignment."""
         with _translated(ToolError):
             service = runtime.practice_service()
             view = service.active()
             record = service.record()
-        return _assessment_context(view, record)
+            assessments = runtime.assessment_service().history_for_assignment(view.assignment.id)
+        return _assessment_context(view, record, assessments)
+
+    @server.tool(name="hsf_get_assessment")
+    def hsf_get_assessment(assessment_id: str) -> AssessmentDetail:
+        """Return one stored, evidence-linked assessment by id."""
+        with _translated(ToolError):
+            assessment = runtime.assessment_service().get(assessment_id)
+        return _assessment_detail(assessment)
 
     @server.tool(name="hsf_continue")
     def hsf_continue(reason: str | None = None) -> ContinueOutcome:
@@ -495,7 +511,77 @@ def _evidence_summary(item: CheckEvidence) -> EvidenceSummary:
     )
 
 
-def _assessment_context(view: AssignmentView, record: PracticeRecord) -> AssessmentContext:
+def _criterion_outcome(criterion: CriterionResult) -> CriterionOutcome:
+    return CriterionOutcome(
+        criterion_id=criterion.criterion_id,
+        status=criterion.status,
+        origin=criterion.origin,
+        score=criterion.score,
+        summary=criterion.summary,
+        evidence_refs=criterion.evidence_refs,
+        reason_not_assessed=criterion.reason_not_assessed,
+    )
+
+
+def _competency_outcome(competency: CompetencyResult) -> CompetencyOutcome:
+    return CompetencyOutcome(
+        competency_id=competency.competency_id,
+        weight=competency.weight,
+        assessed_weight=competency.assessed_weight,
+        status=competency.status,
+        weighted_mean=competency.weighted_mean,
+    )
+
+
+def _finding_outcome(finding: AssessmentFinding) -> FindingOutcome:
+    return FindingOutcome(
+        finding_id=finding.id,
+        severity=finding.severity,
+        observation=finding.observation,
+        evidence_refs=finding.evidence_refs,
+        interpretation=finding.interpretation,
+        recommendation=finding.recommendation,
+    )
+
+
+def _assessment_detail(assessment: Assessment) -> AssessmentDetail:
+    """Map one stored domain assessment onto the stable MCP contract."""
+    return AssessmentDetail(
+        assessment_id=assessment.id,
+        submission_id=assessment.submission_id,
+        assignment_id=assessment.assignment_id,
+        challenge_id=assessment.challenge_id,
+        challenge_version=assessment.challenge_version,
+        content_digest=assessment.content_digest,
+        manifest_digest=assessment.manifest_digest,
+        rubric_id=assessment.rubric_id,
+        rubric_version=assessment.rubric_version,
+        rubric_digest=assessment.rubric_digest,
+        assessed_at=assessment.assessed_at,
+        status=assessment.status,
+        verdict=assessment.verdict,
+        engine_version=assessment.evaluator.deterministic_engine_version,
+        criteria=tuple(_criterion_outcome(item) for item in assessment.criteria),
+        competencies=tuple(_competency_outcome(item) for item in assessment.competencies),
+        findings=tuple(_finding_outcome(item) for item in assessment.findings),
+        limitations=assessment.limitations,
+        score_summary=(
+            None
+            if assessment.score_summary is None
+            else ScoreOutcome(
+                earned=assessment.score_summary.earned,
+                maximum=assessment.score_summary.maximum,
+                method=assessment.score_summary.method,
+            )
+        ),
+    )
+
+
+def _assessment_context(
+    view: AssignmentView,
+    record: PracticeRecord,
+    assessments: tuple[Assessment, ...],
+) -> AssessmentContext:
     assignment = view.assignment
     return AssessmentContext(
         assignment_id=assignment.id,
@@ -505,6 +591,7 @@ def _assessment_context(view: AssignmentView, record: PracticeRecord) -> Assessm
         status=assignment.status,
         submissions=tuple(_submission_summary(item) for item in record.submissions),
         evidence=tuple(_evidence_summary(item) for item in record.evidence),
+        assessments=tuple(_assessment_detail(item) for item in assessments),
         note=_ASSESSMENT_NOTE,
     )
 

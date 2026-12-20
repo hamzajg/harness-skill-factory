@@ -25,6 +25,7 @@ from hsf import resources
 from hsf.catalogue.errors import ContentValidationError
 
 DIGEST_VERSION: Final = "hsf-content-digest/1"
+RUBRIC_DIGEST_VERSION: Final = "hsf-rubric-digest/1"
 
 SKILLS_DIRNAME: Final = "skills"
 CHALLENGES_DIRNAME: Final = "challenges"
@@ -32,6 +33,7 @@ SKILL_FILENAME: Final = "skill.yaml"
 CHALLENGE_FILENAME: Final = "challenge.yaml"
 SKILL_SCHEMA_FILENAME: Final = "skill.schema.json"
 CHALLENGE_SCHEMA_FILENAME: Final = "challenge.schema.json"
+RUBRIC_SCHEMA_FILENAME: Final = "rubric.schema.json"
 
 _TRAVERSAL_SEGMENT: Final = ".."
 
@@ -123,6 +125,14 @@ def compute_content_digest(manifest: Mapping[str, Any], files: Sequence[tuple[st
     return hasher.hexdigest()
 
 
+def compute_rubric_digest(path: Path) -> str:
+    """Return a stable digest over a rubric file's bytes."""
+    hasher = hashlib.sha256()
+    hasher.update(f"{RUBRIC_DIGEST_VERSION}\n".encode())
+    hasher.update(path.read_bytes())
+    return hasher.hexdigest()
+
+
 @cache
 def _load_schema(filename: str) -> Mapping[str, Any]:
     schema_path = resources.schemas_dir() / filename
@@ -145,3 +155,8 @@ def skill_schema() -> Mapping[str, Any]:
 def challenge_schema() -> Mapping[str, Any]:
     """Return the published challenge schema."""
     return _load_schema(CHALLENGE_SCHEMA_FILENAME)
+
+
+def rubric_schema() -> Mapping[str, Any]:
+    """Return the published rubric schema."""
+    return _load_schema(RUBRIC_SCHEMA_FILENAME)

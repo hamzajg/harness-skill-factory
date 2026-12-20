@@ -17,6 +17,7 @@ architectural guarantees that must hold without it live in
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +54,7 @@ EXPECTED_PATHS = {
     "/api/v1/assignments/{assignment_id}/submissions",
     "/api/v1/submissions/{submission_id}",
     "/api/v1/submissions/{submission_id}/assessment",
+    "/api/v1/assessments/{assessment_id}",
     "/api/v1/assignments/{assignment_id}/decisions",
     "/api/v1/progress",
 }
@@ -439,10 +441,49 @@ def test_submission_lookup_and_assessment_report_existing_evidence_only() -> Non
     assert len(assessment["submissions"]) == 1
     assert len(assessment["evidence"]) == 1
     assert assessment["evidence"][0]["status"] == "passed"
-    # No verdict or score: HSF reports recorded evidence only.
+    # No assessment has been recorded yet, so the read path derives no verdict.
+    assert assessment["assessments"] == []
     assert "verdict" not in assessment
     assert "score" not in assessment
-    assert "deterministic" in assessment["note"].lower()
+    assert "stored assessments" in assessment["note"].lower()
+
+
+def test_recorded_assessment_is_readable_through_the_api() -> None:
+    """The CLI records an assessment; the API returns that same stored result (M5)."""
+    _activate_second_challenge()
+    workspace = _provisioned_workspace()
+    (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
+    submitted = runner.invoke(app, ["submit", "--json"])
+    assert submitted.exit_code == 0
+    review = runner.invoke(app, ["review", "--json"])
+    assert review.exit_code == 0
+    recorded = json.loads(review.stdout)
+    assessment_id = recorded["id"]
+    submission_id = recorded["submission_id"]
+
+    client = _client(_runtime())
+
+    listing = client.get(f"/api/v1/submissions/{submission_id}/assessment").json()
+    assert [item["assessment_id"] for item in listing["assessments"]] == [assessment_id]
+
+    detail = client.get(f"/api/v1/assessments/{assessment_id}").json()
+    # The REST view agrees with the CLI result on the same stored record.
+    assert detail["assessment_id"] == assessment_id
+    assert detail["submission_id"] == submission_id
+    assert detail["status"] == recorded["status"]
+    assert detail["verdict"] == recorded["verdict"]
+    assert {item["criterion_id"] for item in detail["criteria"]} == {
+        item["criterion_id"] for item in recorded["criteria"]
+    }
+    assert detail["rubric_id"] == recorded["rubric_id"]
+
+
+def test_unknown_assessment_lookup_is_a_structured_404() -> None:
+    client = _client(_runtime())
+    response = client.get("/api/v1/assessments/asm-unknown")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "assessment_not_found"
 
 
 def test_unknown_submission_lookup_is_a_structured_404() -> None:

@@ -27,6 +27,7 @@ optional ``hsf[serve]`` dependency adds nothing to ordinary command startup
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from fastapi import FastAPI, Request, Response
@@ -36,22 +37,27 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from hsf import __version__
 from hsf.api.binding import DEFAULT_SERVE_HOST, DEFAULT_SERVE_PORT
 from hsf.api.contracts import (
+    AssessmentDetail,
     AssessmentResponse,
     AssignmentResponse,
     ChallengeSummary,
     CheckOutcome,
     CheckRunRequest,
     CheckRunResponse,
+    CompetencyOutcome,
     CompetencySummary,
     ConsentScope,
+    CriterionOutcome,
     DecisionRequest,
     DecisionResponse,
     DecisionSummary,
     EvidenceSummary,
+    FindingOutcome,
     HealthResponse,
     PathResponse,
     ProgressEntry,
     ProgressResponse,
+    ScoreOutcome,
     SkillDetail,
     SkillList,
     SkillSummary,
@@ -74,6 +80,7 @@ from hsf.application.service import AdvanceResult, AssignmentView, PathStatus
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ChallengeRecord
 from hsf.diagnostics import get_logger
+from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResult, CriterionResult
 from hsf.domain.assignment import Assignment
 from hsf.domain.models import Challenge, Skill
 from hsf.domain.submission import CheckEvidence, Submission
@@ -93,8 +100,9 @@ _OUTPUT_LIMIT: Final = 4000
 _HANDLED_ERRORS: Final = (CatalogueError, AssignmentError, RunnerError, WorkspaceError, NotADirectoryError)
 
 _ASSESSMENT_NOTE: Final = (
-    "Deterministic evidence and submission status only. HSF records no assessment verdict here; any "
-    "assessment must cite this evidence and is produced by a later milestone."
+    "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "
+    "is recorded by 'hsf review' and pinned to the exact challenge and rubric it was scored against; this "
+    "read path never derives a new verdict."
 )
 
 _DESCRIPTION: Final = (
@@ -320,16 +328,22 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         tags=["assessment"],
     )
     def get_assessment(submission_id: str) -> AssessmentResponse:
-        """Return the existing check evidence and submission status for a submission.
+        """Return the existing evidence, submission status, and stored assessments for a submission.
 
-        Read-only. It carries no verdict, score, or assessment result: HSF exposes
-        deterministic evidence only (M5 owns any assessment derived from it).
+        Read-only. The assessments are the same stored records ``hsf review`` and
+        the MCP surface return; this path derives no new verdict.
         """
         service = runtime.practice_service()
         submission = service.submission(submission_id)
         record = service.record_for(submission.assignment_id)
         assignment = runtime.progression_service().assignment(submission.assignment_id).assignment
-        return _assessment_response(assignment, submission, record)
+        assessments = runtime.assessment_service().history_for_submission(submission_id)
+        return _assessment_response(assignment, submission, record, assessments)
+
+    @app.get("/api/v1/assessments/{assessment_id}", response_model=AssessmentDetail, tags=["assessment"])
+    def get_assessment_by_id(assessment_id: str) -> AssessmentDetail:
+        """Return one stored, evidence-linked assessment by id."""
+        return _assessment_detail(runtime.assessment_service().get(assessment_id))
 
     @app.post(
         "/api/v1/assignments/{assignment_id}/decisions",
@@ -546,10 +560,77 @@ def _evidence_summary(item: CheckEvidence) -> EvidenceSummary:
     )
 
 
+def _criterion_outcome(criterion: CriterionResult) -> CriterionOutcome:
+    return CriterionOutcome(
+        criterion_id=criterion.criterion_id,
+        status=criterion.status,
+        origin=criterion.origin,
+        score=criterion.score,
+        summary=criterion.summary,
+        evidence_refs=criterion.evidence_refs,
+        reason_not_assessed=criterion.reason_not_assessed,
+    )
+
+
+def _competency_outcome(competency: CompetencyResult) -> CompetencyOutcome:
+    return CompetencyOutcome(
+        competency_id=competency.competency_id,
+        weight=competency.weight,
+        assessed_weight=competency.assessed_weight,
+        status=competency.status,
+        weighted_mean=competency.weighted_mean,
+    )
+
+
+def _finding_outcome(finding: AssessmentFinding) -> FindingOutcome:
+    return FindingOutcome(
+        finding_id=finding.id,
+        severity=finding.severity,
+        observation=finding.observation,
+        evidence_refs=finding.evidence_refs,
+        interpretation=finding.interpretation,
+        recommendation=finding.recommendation,
+    )
+
+
+def _assessment_detail(assessment: Assessment) -> AssessmentDetail:
+    """Map one stored domain assessment onto the stable REST DTO."""
+    return AssessmentDetail(
+        assessment_id=assessment.id,
+        submission_id=assessment.submission_id,
+        assignment_id=assessment.assignment_id,
+        challenge_id=assessment.challenge_id,
+        challenge_version=assessment.challenge_version,
+        content_digest=assessment.content_digest,
+        manifest_digest=assessment.manifest_digest,
+        rubric_id=assessment.rubric_id,
+        rubric_version=assessment.rubric_version,
+        rubric_digest=assessment.rubric_digest,
+        assessed_at=assessment.assessed_at,
+        status=assessment.status,
+        verdict=assessment.verdict,
+        engine_version=assessment.evaluator.deterministic_engine_version,
+        criteria=tuple(_criterion_outcome(item) for item in assessment.criteria),
+        competencies=tuple(_competency_outcome(item) for item in assessment.competencies),
+        findings=tuple(_finding_outcome(item) for item in assessment.findings),
+        limitations=assessment.limitations,
+        score_summary=(
+            None
+            if assessment.score_summary is None
+            else ScoreOutcome(
+                earned=assessment.score_summary.earned,
+                maximum=assessment.score_summary.maximum,
+                method=assessment.score_summary.method,
+            )
+        ),
+    )
+
+
 def _assessment_response(
     assignment: Assignment,
     submission: Submission,
     record: PracticeRecord,
+    assessments: Sequence[Assessment],
 ) -> AssessmentResponse:
     return AssessmentResponse(
         assignment_id=assignment.id,
@@ -560,6 +641,7 @@ def _assessment_response(
         submission_id=submission.id,
         submissions=tuple(_submission_summary(item) for item in record.submissions),
         evidence=tuple(_evidence_summary(item) for item in record.evidence),
+        assessments=tuple(_assessment_detail(item) for item in assessments),
         note=_ASSESSMENT_NOTE,
     )
 

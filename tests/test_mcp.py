@@ -48,9 +48,10 @@ FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
 
-#: The tools M4.4 ships. ``hsf_request_hint`` (needs M6 AI) and
-#: ``hsf_record_assessment`` (needs the M5 assessment contract) are deliberately
-#: deferred; this set is asserted exactly so a generic tool can never slip in.
+#: The tools the adapter ships. ``hsf_request_hint`` (needs M6 AI) and
+#: ``hsf_record_assessment`` (writing an assessment belongs with M6 AI-assisted
+#: generation) remain deferred; M5 adds read access to stored assessments. This
+#: set is asserted exactly so a generic tool can never slip in.
 EXPECTED_TOOLS = {
     "hsf_list_skills",
     "hsf_get_current_assignment",
@@ -58,6 +59,7 @@ EXPECTED_TOOLS = {
     "hsf_run_checks",
     "hsf_submit",
     "hsf_get_assessment_context",
+    "hsf_get_assessment",
     "hsf_continue",
 }
 
@@ -477,10 +479,11 @@ def test_get_assessment_context_reports_only_existing_evidence() -> None:
         empty = await client.call_tool("hsf_get_assessment_context", {})
         assert empty.structured_content["evidence"] == []
         assert empty.structured_content["submissions"] == []
+        assert empty.structured_content["assessments"] == []
         return empty
 
     empty = _session(_runtime(), script)
-    assert "deterministic" in empty.structured_content["note"].lower()
+    assert "stored assessments" in empty.structured_content["note"].lower()
 
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -497,9 +500,40 @@ def test_get_assessment_context_reports_only_existing_evidence() -> None:
     assert len(context["evidence"]) == 1
     assert context["evidence"][0]["status"] == "passed"
     assert context["evidence"][0]["authoritative"] is True
-    # No verdict field: the context carries evidence only.
+    # No assessment recorded yet, so the context carries evidence only.
+    assert context["assessments"] == []
     assert "verdict" not in context
     assert "score" not in context
+
+
+def test_recorded_assessment_is_readable_through_mcp() -> None:
+    """The CLI records an assessment; MCP returns that same stored result (acceptance 9)."""
+    _activate_second_challenge()
+    workspace = _provisioned_workspace()
+    (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
+    assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
+    assert runner.invoke(app, ["submit"]).exit_code == 0
+    review = runner.invoke(app, ["review", "--json"])
+    assert review.exit_code == 0
+    recorded = json.loads(review.stdout)
+    assessment_id = recorded["id"]
+
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_get_assessment", {"assessment_id": assessment_id})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    detail = result.structured_content
+    assert detail is not None
+    assert detail["assessment_id"] == assessment_id
+    assert detail["submission_id"] == recorded["submission_id"]
+    # MCP and the CLI agree on the same stored result.
+    assert detail["status"] == recorded["status"]
+    assert detail["verdict"] == recorded["verdict"]
+    assert {item["criterion_id"] for item in detail["criteria"]} == {
+        item["criterion_id"] for item in recorded["criteria"]
+    }
 
 
 # -- Continuation -----------------------------------------------------------
@@ -569,7 +603,19 @@ def test_assignment_resource_without_a_path_is_an_actionable_error() -> None:
 def test_rubric_resource_is_bounded(tmp_path: Path) -> None:
     root = support.write_demo_catalogue(tmp_path / "content")
     rubric = root / "skills" / "demo" / "skill" / "challenges" / support.DEMO_CHALLENGE_ID / "rubric.yaml"
-    rubric.write_text("version: 1.0.0\n" + ("x" * (_OUTPUT_LIMIT + 500)), encoding="utf-8")
+    rubric.write_text(
+        "version: 1.0.0\n"
+        "scale:\n"
+        "  min: 0\n"
+        "  max: 4\n"
+        "criteria:\n"
+        "  - id: criterion-one\n"
+        "    title: Criterion one\n"
+        "    competency_id: comp\n"
+        "    weight: 1.0\n"
+        f"    expectation: {'x' * (_OUTPUT_LIMIT + 500)}\n",
+        encoding="utf-8",
+    )
     runtime = Runtime(load_settings({"HSF_HOME": str(tmp_path / "home"), "HSF_CONTENT_ROOT": str(root)}))
 
     async def script(client: Client) -> str:

@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from hsf.catalogue.repository import ChallengeRecord, SkillRecord
+from hsf.domain.assessment import Assessment
 from hsf.domain.assignment import Assignment, AssignmentStatus, ProgressionDecision
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.runner.service import EvaluationTarget, ExecutionConsent
@@ -111,6 +112,35 @@ class SubmissionRepository(Protocol):
 
 
 @runtime_checkable
+class AssessmentRepository(Protocol):
+    """Persist immutable, evidence-linked assessments.
+
+    Append-only: a reassessment inserts a new record and never rewrites an
+    earlier one, so a submission's review history is preserved (M5).
+    """
+
+    def add(self, assessment: Assessment) -> None:
+        """Insert one complete assessment, including its criterion results and findings."""
+        ...
+
+    def get(self, assessment_id: str) -> Assessment | None:
+        """Return the assessment with ``assessment_id``, or ``None``."""
+        ...
+
+    def list_for_assignment(self, assignment_id: str) -> tuple[Assessment, ...]:
+        """Return every assessment for an assignment, oldest first."""
+        ...
+
+    def list_for_submission(self, submission_id: str) -> tuple[Assessment, ...]:
+        """Return every assessment of one submission, oldest first."""
+        ...
+
+    def latest_for_assignment(self, assignment_id: str) -> Assessment | None:
+        """Return the most recent assessment for an assignment, or ``None``."""
+        ...
+
+
+@runtime_checkable
 class Catalogue(Protocol):
     """Read-only access to the validated content catalogue.
 
@@ -155,6 +185,7 @@ class CheckEvaluator(Protocol):
 
 
 __all__ = [
+    "AssessmentRepository",
     "AssignmentRepository",
     "Catalogue",
     "CheckEvaluator",

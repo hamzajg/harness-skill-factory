@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
+from hsf.application.assessment import AssessmentService
 from hsf.application.ports import (
+    AssessmentRepository,
     AssignmentRepository,
     Catalogue,
     CheckEvaluator,
@@ -28,6 +30,7 @@ from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ContentCatalogue
 from hsf.config.settings import Settings, load_settings
 from hsf.domain.assignment import Assignment, AssignmentStatus, ProgressionDecision
+from hsf.persistence.assessments import SqliteAssessmentRepository
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 from hsf.persistence.submissions import SqliteSubmissionRepository
 from hsf.runner.adapters import RunnerRegistry
@@ -66,6 +69,7 @@ def test_runtime_exposes_the_application_services(tmp_path: Path) -> None:
     assert isinstance(runtime.progression_service(), ProgressionService)
     assert isinstance(runtime.workspace_service(), WorkspaceService)
     assert isinstance(runtime.practice_service(), PracticeService)
+    assert isinstance(runtime.assessment_service(), AssessmentService)
     assert isinstance(runtime.storage_service(), StorageService)
 
 
@@ -107,6 +111,7 @@ def test_concrete_adapters_satisfy_the_application_ports(tmp_path: Path) -> None
     assert isinstance(SqlitePathRepository(database), PathRepository)
     assert isinstance(SqliteAssignmentRepository(database), AssignmentRepository)
     assert isinstance(SqliteSubmissionRepository(database), SubmissionRepository)
+    assert isinstance(SqliteAssessmentRepository(database), AssessmentRepository)
     assert isinstance(runtime.catalogue, Catalogue)
     evaluator = EvaluationService(runtime.catalogue, RunnerRegistry(), runtime.settings.workspace_root)
     assert isinstance(evaluator, CheckEvaluator)

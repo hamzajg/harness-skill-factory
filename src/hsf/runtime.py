@@ -16,6 +16,7 @@ reachable content root.
 
 from __future__ import annotations
 
+from hsf.application.assessment import AssessmentService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
 from hsf.application.storage import StorageService
@@ -23,6 +24,7 @@ from hsf.application.workspace import WorkspaceService
 from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.catalogue.repository import ContentCatalogue
 from hsf.config.settings import Settings
+from hsf.persistence.assessments import SqliteAssessmentRepository
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 from hsf.persistence.database import Database
 from hsf.persistence.submissions import SqliteSubmissionRepository
@@ -107,6 +109,15 @@ class Runtime:
         return StorageService(
             FileSystemArtifactStore(self._settings.artifacts_root),
             SqliteSubmissionRepository(self._database),
+        )
+
+    def assessment_service(self) -> AssessmentService:
+        """Return the evidence-linked assessment use case for this home."""
+        return AssessmentService(
+            self.catalogue,
+            SqliteSubmissionRepository(self._database),
+            SqliteAssignmentRepository(self._database),
+            SqliteAssessmentRepository(self._database),
         )
 
 

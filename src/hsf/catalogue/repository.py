@@ -8,6 +8,7 @@ through a learner workflow. Loading never writes to the catalogue.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -26,14 +27,17 @@ from hsf.catalogue.loader import (
     build_model,
     challenge_schema,
     compute_content_digest,
+    compute_rubric_digest,
     read_yaml_mapping,
     resolve_declared_file,
+    rubric_schema,
     skill_schema,
     validate_manifest,
 )
-from hsf.domain.models import Challenge, Skill
+from hsf.domain.models import Challenge, Rubric, Skill
 
 _CHALLENGE_GLOB: Final = f"*/{CHALLENGE_FILENAME}"
+_WEIGHT_TOLERANCE: Final = 1e-6
 
 
 @dataclass(frozen=True)
@@ -46,12 +50,19 @@ class SkillRecord:
 
 @dataclass(frozen=True)
 class ChallengeRecord:
-    """A validated challenge plus provenance for assignment pinning."""
+    """A validated challenge plus provenance for assignment pinning.
+
+    ``rubric`` is the challenge's loaded and validated assessment rubric, and
+    ``rubric_digest`` is a stable digest of its bytes, so an assessment can pin
+    the exact rubric version it was scored against (ADR-005).
+    """
 
     challenge: Challenge
     directory: Path
     content_digest: str
     content_files: tuple[str, ...]
+    rubric: Rubric
+    rubric_digest: str
 
 
 class ContentCatalogue:
@@ -209,12 +220,35 @@ def _load_challenge(challenge_path: Path, skill: Skill, root: Path) -> Challenge
         files.append((relative, resolved))
 
     digest = compute_content_digest(manifest, files)
+    rubric, rubric_digest = _load_rubric(directory, challenge.assessment.rubric, owner=owner)
     return ChallengeRecord(
         challenge=challenge,
         directory=directory,
         content_digest=digest,
         content_files=tuple(sorted(seen)),
+        rubric=rubric,
+        rubric_digest=rubric_digest,
     )
+
+
+def _load_rubric(directory: Path, relative: str, *, owner: str) -> tuple[Rubric, str]:
+    """Load, validate, and digest a challenge's declared rubric file.
+
+    The rubric is the single source of criterion weighting (ADR-005), so its
+    weights are required to sum to ``1.0``. That cross-field rule is checked
+    here because JSON Schema cannot express it.
+    """
+    path = resolve_declared_file(directory, relative, owner=f"{owner} rubric")
+    manifest = read_yaml_mapping(path)
+    validate_manifest(manifest, rubric_schema(), source=path)
+    rubric = build_model(Rubric, manifest, source=path)
+
+    total = sum(criterion.weight for criterion in rubric.criteria)
+    if not math.isclose(total, 1.0, abs_tol=_WEIGHT_TOLERANCE):
+        raise ContentValidationError(
+            f"{path} criterion weights sum to {total:.6f}; a rubric's criterion weights must sum to 1.0 (ADR-005)."
+        )
+    return rubric, compute_rubric_digest(path)
 
 
 def _declared_content_paths(challenge: Challenge, owner: str) -> tuple[tuple[str, str], ...]:

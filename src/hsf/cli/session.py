@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from hsf.application.assessment import AssessmentService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
 from hsf.application.storage import StorageService
@@ -64,6 +65,11 @@ def open_storage_service() -> StorageService:
     Storage reconciliation does not read content, so it never loads the catalogue.
     """
     return open_runtime().storage_service()
+
+
+def open_assessment_service() -> AssessmentService:
+    """Return an assessment service for reviewing submissions and reading reports."""
+    return _with_content(Runtime.assessment_service)
 
 
 def load_catalogue() -> ContentCatalogue:

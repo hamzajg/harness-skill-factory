@@ -9,9 +9,10 @@ models are constructed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 Dimension = Literal["knowledge", "implementation", "application", "judgment"]
 PracticeMode = Literal["pure-craft", "ai-mentor", "engineering-review"]
@@ -130,6 +131,47 @@ class AssessmentPolicy(_ContentModel):
     pass_required_for_completion: bool | None = None
 
 
+class RubricScale(_ContentModel):
+    """The numeric scale a rubric's criterion scores use.
+
+    ``labels`` is normalised from the YAML mapping into ordered level/label pairs
+    so the model stays immutable and hashable.
+    """
+
+    min: int
+    max: int
+    labels: tuple[tuple[int, str], ...] = ()
+
+    @field_validator("labels", mode="before")
+    @classmethod
+    def _coerce_labels(cls, value: object) -> object:
+        if isinstance(value, Mapping):
+            return tuple(sorted((int(level), str(label)) for level, label in value.items()))
+        return value
+
+
+class RubricCriterion(_ContentModel):
+    """One scored criterion: what is judged, its competency, and its weight share."""
+
+    id: str
+    title: str
+    competency_id: str
+    weight: float
+    expectation: str
+
+
+class Rubric(_ContentModel):
+    """The single source of a challenge's criterion weighting (ADR-005).
+
+    Criterion weights sum to ``1.0``; the loader enforces that cross-field rule
+    because JSON Schema cannot express it.
+    """
+
+    version: str
+    scale: RubricScale
+    criteria: tuple[RubricCriterion, ...]
+
+
 class Challenge(_ContentModel):
     """A versioned learning contract inside a skill."""
 
@@ -176,6 +218,9 @@ __all__ = [
     "ImplementationGeneration",
     "PracticeMode",
     "ProgressionStrategy",
+    "Rubric",
+    "RubricCriterion",
+    "RubricScale",
     "Skill",
     "SkillCompetency",
     "SkillProgression",

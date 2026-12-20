@@ -11,12 +11,15 @@ from __future__ import annotations
 from typing import Final
 
 from hsf.application.errors import (
+    AssessmentInputError,
+    AssessmentNotFoundError,
     AssignmentError,
     AssignmentNotFoundError,
     NoActiveAssignmentError,
     NoEligibleChallengeError,
     NoSelectedPathError,
     PracticeModeNotAllowedError,
+    SubmissionNotAssessableError,
     SubmissionNotFoundError,
 )
 from hsf.catalogue.errors import (
@@ -53,8 +56,11 @@ _MAPPING: Final = (
     (NoActiveAssignmentError, 404, "no_active_assignment"),
     (AssignmentNotFoundError, 404, "assignment_not_found"),
     (SubmissionNotFoundError, 404, "submission_not_found"),
+    (AssessmentNotFoundError, 404, "assessment_not_found"),
     (NoEligibleChallengeError, 409, "no_eligible_challenge"),
     (PracticeModeNotAllowedError, 422, "practice_mode_not_allowed"),
+    (SubmissionNotAssessableError, 409, "submission_not_assessable"),
+    (AssessmentInputError, 422, "invalid_assessment_input"),
     (ConsentRequiredError, 403, "consent_required"),
     (ChecksNotDeclaredError, 409, "checks_not_declared"),
     (AdapterNotFoundError, 503, "adapter_unavailable"),

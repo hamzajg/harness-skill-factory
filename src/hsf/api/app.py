@@ -77,6 +77,7 @@ from hsf.api.security import (
 from hsf.application.errors import AssignmentError, NoActiveAssignmentError, NoSelectedPathError
 from hsf.application.practice import CheckRunResult, PracticeRecord, PracticeService, SubmissionResult
 from hsf.application.service import AdvanceResult, AssignmentView, PathStatus
+from hsf.artifacts.errors import ArtifactError
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ChallengeRecord
 from hsf.diagnostics import get_logger
@@ -97,7 +98,14 @@ _OUTPUT_LIMIT: Final = 4000
 #: Domain error families the REST surface maps to fixed status/code pairs. Each is
 #: registered as its own exception handler so Starlette's inner exception
 #: middleware renders the structured body instead of the outer error middleware.
-_HANDLED_ERRORS: Final = (CatalogueError, AssignmentError, RunnerError, WorkspaceError, NotADirectoryError)
+_HANDLED_ERRORS: Final = (
+    CatalogueError,
+    AssignmentError,
+    RunnerError,
+    WorkspaceError,
+    ArtifactError,
+    NotADirectoryError,
+)
 
 _ASSESSMENT_NOTE: Final = (
     "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "

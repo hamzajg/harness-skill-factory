@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from hsf.application.ports import SubmissionRepository
-from hsf.artifacts.errors import ArtifactMissingError, ArtifactNotRecoverableError
+from hsf.artifacts.errors import ArtifactIntegrityError, ArtifactMissingError, ArtifactNotRecoverableError
 from hsf.artifacts.store import ArtifactStore
 from hsf.domain.submission import Submission, SubmissionFile
 
@@ -108,6 +108,10 @@ class StorageService:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission_id} predates artifact storage and cannot be restored."
             )
+        if not submission.manifest_digest:
+            raise ArtifactIntegrityError(
+                f"Submission {submission_id} is missing its recorded manifest digest.", category="manifest"
+            )
         return self._store.restore(
             submission.artifact_reference, target_dir, expected_digest=submission.manifest_digest
         )
@@ -123,12 +127,18 @@ class StorageService:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission_id} predates artifact storage and cannot be verified."
             )
+        if not submission.manifest_digest:
+            return False
         return self._store.verify(submission.artifact_reference, expected_digest=submission.manifest_digest)
 
 
 def _status(submission: Submission, store: ArtifactStore) -> SubmissionStatus:
     recoverable = submission.recoverable and submission.artifact_reference is not None
-    verified = recoverable and store.verify(_require_reference(submission), expected_digest=submission.manifest_digest)
+    verified = (
+        recoverable
+        and bool(submission.manifest_digest)
+        and store.verify(_require_reference(submission), expected_digest=submission.manifest_digest)
+    )
     return SubmissionStatus(
         submission_id=submission.id,
         artifact_reference=submission.artifact_reference,

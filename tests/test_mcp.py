@@ -815,6 +815,27 @@ def test_assessment_package_is_released_with_matching_consent(tmp_path: Path) ->
     assert str(Path.home()) not in blob
 
 
+def test_assessment_package_translates_artifact_integrity_error() -> None:
+    _capture_submission()
+    runtime = _runtime()
+    stored = runtime.practice_service().record().submissions[0]
+    assert stored.artifact_reference is not None
+    artifact_file = runtime.settings.artifacts_root / stored.artifact_reference / "files" / "starter" / "solution.py"
+    artifact_file.write_text("tampered\n", encoding="utf-8")
+
+    async def script(client: Client) -> Any:
+        request = await client.call_tool("hsf_request_assessment_consent", {})
+        scope = request.structured_content["consent"]
+        return await client.call_tool("hsf_get_assessment_package", {"confirm": True, "expected_consent": scope})
+
+    result = _session(runtime, script)
+
+    assert result.is_error is True
+    message = result.content[0].text.lower()
+    assert "does not match" in message
+    assert "tampered" not in message
+
+
 # -- Continuation -----------------------------------------------------------
 
 

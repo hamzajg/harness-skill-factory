@@ -216,8 +216,10 @@ def _publish_restored(staging: Path, target_dir: Path) -> None:
     populated or non-directory target is refused so restore never silently merges
     with, or deletes, output the caller did not ask us to overwrite.
     """
+    if target_dir.is_symlink():
+        raise ArtifactRestoreError(f"Refusing to restore into the existing symlink {target_dir}.")
     if target_dir.exists():
-        if target_dir.is_symlink() or not target_dir.is_dir():
+        if not target_dir.is_dir():
             raise ArtifactRestoreError(f"Refusing to restore into the existing non-directory {target_dir}.")
         if any(target_dir.iterdir()):
             raise ArtifactRestoreError(f"Refusing to restore into the non-empty directory {target_dir}.")

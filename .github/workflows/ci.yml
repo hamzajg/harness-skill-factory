@@ -53,7 +53,7 @@ jobs:
       - name: Install with adapter extras
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,mcp]"
+          python -m pip install -e ".[dev,mcp,serve]"
       - name: Assert the optional adapters are installed
         # Fails fast if the SDK/framework is missing, so the adapter tests below
         # can never pass by silently skipping their imports.

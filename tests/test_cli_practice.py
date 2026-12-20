@@ -339,3 +339,28 @@ def test_a_crash_between_publication_and_commit_is_recovered_by_prune(
     prune = runner.invoke(app, ["storage", "prune", "--json"])
     assert json.loads(prune.stdout)["pruned_artifacts"] == list(orphan)
     assert _published_artifacts() == ()
+
+
+def test_submit_preserves_original_error_and_artifact_when_fallback_lookup_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hsf.persistence.submissions import SqliteSubmissionRepository
+
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    def _record_boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:
+        raise RuntimeError("original write failure")
+
+    def _get_boom(self: SqliteSubmissionRepository, submission_id: str) -> object:
+        raise RuntimeError("database still unreachable")
+
+    monkeypatch.setattr(SqliteSubmissionRecorder, "record", _record_boom)
+    monkeypatch.setattr(SqliteSubmissionRepository, "get", _get_boom)
+
+    runtime = Runtime(load_settings())
+    with pytest.raises(RuntimeError, match="original write failure"):
+        runtime.practice_service().submit()
+
+    # The artifact is kept (not blindly deleted) when the DB cannot confirm absence.
+    assert len(_published_artifacts()) == 1

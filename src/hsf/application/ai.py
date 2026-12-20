@@ -52,6 +52,7 @@ from hsf.application.errors import (
 )
 from hsf.application.ports import AiProvider, AssignmentRepository, Catalogue, SubmissionRepository
 from hsf.application.service import ProgressionService
+from hsf.artifacts.errors import ArtifactIntegrityError
 from hsf.artifacts.store import ArtifactStore
 from hsf.diagnostics import get_logger
 from hsf.domain.ai import (
@@ -661,6 +662,10 @@ class AiService:
         reference = submission.artifact_reference
         if reference is None:  # pragma: no cover - guarded by _require_submission
             return ()
+        if not submission.manifest_digest:
+            raise ArtifactIntegrityError(
+                f"Submission {submission.id} is missing its recorded manifest digest.", category="manifest"
+            )
         restored: list[tuple[str, str, bool]] = []
         total = 0
         with tempfile.TemporaryDirectory(prefix="hsf-ai-") as staging:

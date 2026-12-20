@@ -22,6 +22,15 @@ from hsf.application.errors import (
     SubmissionNotAssessableError,
     SubmissionNotFoundError,
 )
+from hsf.artifacts.errors import (
+    ArtifactError,
+    ArtifactExistsError,
+    ArtifactIntegrityError,
+    ArtifactMissingError,
+    ArtifactNotRecoverableError,
+    ArtifactRestoreError,
+    UnsafeArtifactPathError,
+)
 from hsf.catalogue.errors import (
     CatalogueError,
     ContentNotFoundError,
@@ -66,6 +75,13 @@ _MAPPING: Final = (
     (AdapterNotFoundError, 503, "adapter_unavailable"),
     (WorkspaceError, 409, "workspace_error"),
     (NotADirectoryError, 409, "workspace_error"),
+    (ArtifactMissingError, 404, "artifact_missing"),
+    (ArtifactNotRecoverableError, 409, "artifact_not_recoverable"),
+    (ArtifactExistsError, 409, "artifact_exists"),
+    (ArtifactRestoreError, 409, "artifact_restore_failed"),
+    (UnsafeArtifactPathError, 500, "artifact_unsafe_path"),
+    (ArtifactIntegrityError, 500, "artifact_integrity_error"),
+    (ArtifactError, 500, "artifact_error"),
     (CatalogueError, 500, "content_error"),
     (RunnerError, 500, "runner_error"),
     (AssignmentError, 409, "assignment_error"),

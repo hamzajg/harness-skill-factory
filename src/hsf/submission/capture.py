@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from hsf.artifacts.errors import ArtifactNotRecoverableError
+from hsf.artifacts.errors import ArtifactIntegrityError, ArtifactNotRecoverableError
 from hsf.artifacts.snapshot import (
     EXCLUDED_DIR_NAMES,
     EXCLUDED_FILE_NAMES,
@@ -119,7 +119,7 @@ class SubmissionCapture:
 
     def verify(self, submission: Submission) -> bool:
         """Return whether ``submission``'s stored bytes match its manifest and identity."""
-        if not submission.recoverable or submission.artifact_reference is None:
+        if not submission.recoverable or submission.artifact_reference is None or not submission.manifest_digest:
             return False
         return self._store.verify(submission.artifact_reference, expected_digest=submission.manifest_digest)
 
@@ -135,6 +135,10 @@ class SubmissionCapture:
         if not submission.recoverable or submission.artifact_reference is None:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission.id} has no stored contents and cannot be restored."
+            )
+        if not submission.manifest_digest:
+            raise ArtifactIntegrityError(
+                f"Submission {submission.id} is missing its recorded manifest digest.", category="manifest"
             )
         return self._store.restore(
             submission.artifact_reference, target_dir, expected_digest=submission.manifest_digest

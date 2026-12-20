@@ -35,6 +35,7 @@ from hsf.application.ai import AssessmentPackage
 from hsf.application.errors import AiError, AssignmentError, NoSelectedPathError
 from hsf.application.practice import CheckRunResult, PracticeRecord, PracticeService, PracticeTarget, SubmissionResult
 from hsf.application.service import AssignmentView
+from hsf.artifacts.errors import ArtifactError
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord
@@ -838,7 +839,15 @@ def _translated(error_type: type[Exception]) -> Iterator[None]:
         yield
     except error_type:
         raise
-    except (CatalogueError, AssignmentError, RunnerError, WorkspaceError, AiError, ConfigurationError) as exc:
+    except (
+        CatalogueError,
+        AssignmentError,
+        RunnerError,
+        WorkspaceError,
+        AiError,
+        ArtifactError,
+        ConfigurationError,
+    ) as exc:
         raise error_type(_bounded(str(exc), _ERROR_LIMIT)[0]) from exc
 
 

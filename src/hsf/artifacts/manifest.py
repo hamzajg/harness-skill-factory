@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from hsf.artifacts.errors import ArtifactIntegrityError
+from hsf.artifacts.errors import ArtifactIntegrityError, UnsafeArtifactPathError
 from hsf.domain.submission import SubmissionFile
 
 #: Format version for the manifest document.
@@ -83,6 +83,10 @@ def write_manifest(directory: Path, manifest: StoredManifest) -> None:
 def read_manifest(directory: Path) -> StoredManifest:
     """Read and parse the manifest stored in ``directory``."""
     path = directory / MANIFEST_FILENAME
+    if path.is_symlink():
+        raise UnsafeArtifactPathError(f"Artifact manifest {path} is a symlink, which is not permitted.")
+    if path.exists() and not path.is_file():
+        raise UnsafeArtifactPathError(f"Artifact manifest {path} is not a regular file.")
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:

@@ -226,9 +226,14 @@ class PracticeService:
             self._recorder.record(submission, updated_at=self._clock())
         except BaseException:
             # The atomic write either committed both rows or none. Only remove the
-            # artifact when no row references it, so a partially-applied failure
-            # can never delete a snapshot the learner still has.
-            if self._submissions.get(submission.id) is None:
+            # artifact when we can confirm no row references it; if the database
+            # cannot be queried either, preserve the original error and leave the
+            # artifact for ``hsf storage prune`` rather than risking a dangling row.
+            try:
+                recorded = self._submissions.get(submission.id)
+            except Exception:
+                recorded = submission
+            if recorded is None:
                 self._capture.discard(submission)
             raise
         return SubmissionResult(submission=submission, evidence=evidence)

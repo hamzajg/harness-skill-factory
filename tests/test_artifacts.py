@@ -323,3 +323,29 @@ def test_restore_refuses_a_non_empty_target_without_touching_it(tmp_path: Path) 
 
     assert (out / "keep.txt").read_text(encoding="utf-8") == "keep\n"
     assert list(tmp_path.glob("out.restoring-*")) == []
+
+
+def test_restore_rejects_a_symlinked_manifest(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    manifest_path = store.root / "submissions" / "sub-1" / "manifest.json"
+    outside = tmp_path / "outside-manifest.json"
+    outside.write_text(manifest_path.read_text(encoding="utf-8"), encoding="utf-8")
+    manifest_path.unlink()
+    os.symlink(outside, manifest_path)
+
+    with pytest.raises(UnsafeArtifactPathError):
+        store.restore(reference, tmp_path / "out")
+
+    assert not (tmp_path / "out").exists()
+
+
+def test_restore_refuses_a_dangling_symlink_target(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    out = tmp_path / "out"
+    os.symlink(tmp_path / "does-not-exist", out)
+
+    with pytest.raises(ArtifactRestoreError):
+        store.restore(reference, out)
+
+    assert out.is_symlink()
+    assert list(tmp_path.glob("out.restoring-*")) == []

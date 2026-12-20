@@ -169,3 +169,24 @@ def test_get_unknown_submission_raises(tmp_path: Path) -> None:
 
     with pytest.raises(ArtifactMissingError):
         service.get("sub-does-not-exist")
+
+
+def test_recoverable_submission_without_manifest_digest_fails_closed(tmp_path: Path) -> None:
+    fixture = _setup(tmp_path)
+    submission = _persist(fixture)
+    # Simulate a corrupted DB row where recoverable=True lost its manifest_digest.
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(fixture.repository._database.path)) as connection:
+        connection.execute("UPDATE submissions SET manifest_digest = NULL WHERE id = ?", (submission.id,))
+        connection.commit()
+    service = StorageService(fixture.store, fixture.repository)
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        service.restore(submission.id, tmp_path / "out")
+
+    assert excinfo.value.category == "manifest"
+    assert not (tmp_path / "out").exists()
+    assert service.verify(submission.id) is False
+    assert [item.state for item in service.status().submissions] == ["missing"]

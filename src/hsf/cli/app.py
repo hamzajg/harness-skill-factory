@@ -8,8 +8,8 @@ capture (``hsf submit``). M4.4 adds the MCP adapter (``hsf mcp serve``) for
 MCP-compatible AI coding hosts. M4.5 adds the local REST service (``hsf serve``)
 for local web clients. M5 adds the evidence-linked assessment surface
 (``hsf review`` records an assessment; ``hsf report`` displays or exports one).
-AI-assisted commands arrive with the milestone that owns them (see
-``ROADMAP.md`` and ``implementation/prompts/``).
+M6 adds the optional AI-assistance surface (``hsf mentor``, ``hsf hint``, and
+``hsf review --ai``), which is disabled until a provider is configured.
 """
 
 from __future__ import annotations
@@ -24,8 +24,18 @@ import typer
 from pydantic import ValidationError
 
 from hsf import __version__
+from hsf.application.ai import AiReply, AiService
 from hsf.application.assessment import AssessmentService, CriterionJudgement
-from hsf.application.errors import AssessmentNotFoundError, AssignmentError
+from hsf.application.errors import (
+    AiConsentRequiredError,
+    AiError,
+    AiOutputInvalidError,
+    AiPolicyError,
+    AiProviderError,
+    AiUnavailableError,
+    AssessmentNotFoundError,
+    AssignmentError,
+)
 from hsf.application.practice import CheckRunResult, SubmissionResult
 from hsf.catalogue.errors import CatalogueError
 from hsf.cli.challenge import challenge_app
@@ -43,6 +53,7 @@ from hsf.cli.mcp import mcp_app
 from hsf.cli.path import path_app
 from hsf.cli.serve import serve
 from hsf.cli.session import (
+    open_ai_service,
     open_assessment_service,
     open_practice_service,
     open_service,
@@ -52,8 +63,10 @@ from hsf.cli.skills import skills_app
 from hsf.cli.storage import storage_app
 from hsf.config.settings import ConfigurationError, Settings, load_settings, render_default_config
 from hsf.diagnostics import configure_logging
+from hsf.domain.ai import HINT_LEVEL_ORDER, AiCapability, AiConsent
 from hsf.domain.assessment import Assessment
 from hsf.domain.assignment import Assignment
+from hsf.domain.models import HintLevel
 from hsf.domain.submission import CheckEvidence
 from hsf.runner.adapters import ENVIRONMENT_ALLOWLIST, default_registry
 from hsf.runner.errors import ConsentRequiredError, RunnerError
@@ -551,6 +564,14 @@ def review(
             help="JSON file of manually supplied criterion judgements to record with the deterministic evidence.",
         ),
     ] = None,
+    ai: Annotated[
+        bool,
+        typer.Option("--ai", help="Also request an AI qualitative assessment (needs a provider and consent)."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Grant one-time consent to send the bounded submission context to the provider."),
+    ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
     """Assess the active assignment's latest submission against its rubric.
@@ -560,7 +581,16 @@ def review(
     ``--judgements``; a criterion with no judgement is recorded as
     ``not_assessed`` rather than as a zero. The assessment is appended and never
     overwrites an earlier one (M5).
+
+    With ``--ai`` the assessment is produced by the configured provider instead:
+    it is validated against the structured contract, labelled by its origin, and
+    recorded through the same append-only path, so it can never mutate
+    deterministic evidence or progression (M6).
     """
+    if ai:
+        _review_with_ai(yes=yes, as_json=as_json)
+        return
+
     supplied = () if judgements is None else _load_judgements(judgements)
     progression = open_service()
     service = open_assessment_service()
@@ -689,3 +719,200 @@ def _print_assessment(assessment: Assessment) -> None:
         typer.echo("  Limitations:")
         for limitation in assessment.limitations:
             typer.echo(f"    - {limitation}")
+
+
+# -- AI-assisted commands (M6) ---------------------------------------------
+
+
+def _review_with_ai(*, yes: bool, as_json: bool) -> None:
+    """Record a validated AI qualitative assessment of the latest submission."""
+    service = open_ai_service()
+    consent = _require_ai_consent(service, "assessment")
+    _disclose_ai(consent)
+    if not yes:
+        fail(
+            "Recording an AI assessment discloses the bounded challenge and submission context to the "
+            "configured provider. Re-run with 'hsf review --ai --yes' to proceed.",
+            code=EXIT_CONSENT_REQUIRED,
+        )
+    try:
+        assessment = service.assess(consent=consent)
+    except AiError as exc:
+        fail(str(exc), code=_ai_exit_code(exc))
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        emit_json(_assessment_payload(assessment))
+        return
+    _print_assessment(assessment)
+
+
+@app.command("mentor")
+def mentor(
+    question: Annotated[
+        str | None, typer.Option("--question", "-q", help="What you want the mentor to explain or guide you on.")
+    ] = None,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Grant one-time consent to send the bounded context to the provider."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Ask a policy-compliant mentor that explains concepts without solving the challenge.
+
+    Sending the challenge context to a model provider requires explicit consent:
+    the command prints what it will send and, without ``--yes``, exits with the
+    consent-required code. The active practice mode is a declared policy, not a
+    sandbox against a separate host agent (M6).
+    """
+    service = open_ai_service()
+    consent = _require_ai_consent(service, "mentor")
+    _disclose_ai(consent)
+    if not yes:
+        fail(
+            "Sending the challenge context to the configured provider requires consent. "
+            "Re-run with 'hsf mentor --yes' to proceed.",
+            code=EXIT_CONSENT_REQUIRED,
+        )
+    try:
+        reply = service.mentor(question or "", consent=consent)
+    except AiError as exc:
+        fail(str(exc), code=_ai_exit_code(exc))
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        emit_json(_reply_payload(reply))
+        return
+    typer.echo(reply.text)
+    _print_provenance(reply)
+
+
+@app.command("hint")
+def hint(
+    level: Annotated[
+        str | None,
+        typer.Option(
+            "--level",
+            help="Requested hint level (conceptual, graduated, or solution-allowed). Defaults to the "
+            "challenge's approved level.",
+        ),
+    ] = None,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Grant one-time consent to send the bounded context to the provider."),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
+) -> None:
+    """Request one graduated hint, never more revealing than the challenge approves.
+
+    The challenge's declared hint level caps what may be requested; a request
+    above it is refused rather than silently downgraded. Sending the context
+    requires explicit consent (M6).
+    """
+    requested = _parse_hint_level(level)
+    service = open_ai_service()
+    consent = _require_ai_consent(service, "hint")
+    _disclose_ai(consent)
+    if not yes:
+        fail(
+            "Sending the challenge context to the configured provider requires consent. "
+            "Re-run with 'hsf hint --yes' to proceed.",
+            code=EXIT_CONSENT_REQUIRED,
+        )
+    try:
+        reply = service.hint(consent=consent, level=requested)
+    except AiError as exc:
+        fail(str(exc), code=_ai_exit_code(exc))
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+    if as_json:
+        emit_json(_reply_payload(reply))
+        return
+    typer.echo(reply.text)
+    _print_provenance(reply)
+
+
+def _require_ai_consent(service: AiService, capability: AiCapability) -> AiConsent:
+    """Resolve the exact consent scope for ``capability``, mapping AI failures."""
+    try:
+        return service.consent_request(capability)
+    except AiError as exc:
+        fail(str(exc), code=_ai_exit_code(exc))
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except AssignmentError as exc:
+        fail(str(exc), code=EXIT_STATE_ERROR)
+
+
+def _ai_exit_code(exc: AiError) -> int:
+    """Map an optional AI failure to a distinct, actionable exit code (M6)."""
+    if isinstance(exc, AiConsentRequiredError):
+        return EXIT_CONSENT_REQUIRED
+    if isinstance(exc, (AiUnavailableError, AiProviderError)):
+        return EXIT_RUNTIME_UNAVAILABLE
+    if isinstance(exc, AiOutputInvalidError):
+        return EXIT_CONTENT_ERROR
+    if isinstance(exc, AiPolicyError):
+        return EXIT_STATE_ERROR
+    return EXIT_STATE_ERROR
+
+
+def _disclose_ai(consent: AiConsent) -> None:
+    """Print exactly what will be sent to the model provider before any call (M6).
+
+    AI is optional and its output is untrusted. Disclose the boundary plainly so
+    consent is informed (AGENTS.md, PRINCIPLES §6). This goes to stderr so
+    machine-readable stdout stays clean.
+    """
+    typer.secho("About to send bounded context to a configured model provider:", fg=typer.colors.YELLOW, err=True)
+    typer.echo(f"  {consent.describe()}", err=True)
+    typer.echo(
+        "  Only the resolved challenge, rubric, recorded check evidence, and captured submission files are "
+        "sent. No API key, secret, or unrelated repository file is disclosed, and the model's output is "
+        "validated before anything is recorded.",
+        err=True,
+    )
+
+
+def _parse_hint_level(value: str | None) -> HintLevel | None:
+    """Parse a requested hint level, or ``None`` to use the challenge's approved level."""
+    if value is None:
+        return None
+    normalized = value.strip().lower()
+    for candidate in HINT_LEVEL_ORDER:
+        if candidate == normalized:
+            return candidate
+    allowed = ", ".join(HINT_LEVEL_ORDER)
+    fail(f"Unknown hint level {value!r}. Choose one of: {allowed}.", code=EXIT_STATE_ERROR)
+
+
+def _reply_payload(reply: AiReply) -> dict[str, Any]:
+    """Serialize a mentor or hint response to a stable JSON object."""
+    return {
+        "capability": reply.capability,
+        "text": reply.text,
+        "provider": reply.provenance.provider,
+        "model": reply.provenance.model,
+        "prompt_version": reply.provenance.prompt_version,
+        "limitations": list(reply.limitations),
+    }
+
+
+def _print_provenance(reply: AiReply) -> None:
+    """Print a response's non-secret provenance and declared limitations to stderr."""
+    provenance = reply.provenance
+    typer.echo(
+        f"[{provenance.capability} via {provenance.provider} {provenance.model}, prompt {provenance.prompt_version}]",
+        err=True,
+    )
+    for limitation in reply.limitations:
+        typer.echo(f"note: {limitation}", err=True)

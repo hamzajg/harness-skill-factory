@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from hsf.application.ai import AiService
 from hsf.application.assessment import AssessmentService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
@@ -70,6 +71,22 @@ def open_storage_service() -> StorageService:
 def open_assessment_service() -> AssessmentService:
     """Return an assessment service for reviewing submissions and reading reports."""
     return _with_content(Runtime.assessment_service)
+
+
+def open_ai_service() -> AiService:
+    """Return the optional AI capability service for mentor, hint, and review --ai.
+
+    A misconfigured provider is reported as a configuration error; a content
+    failure keeps the content exit code. The service is returned even when no
+    provider is configured, so the deterministic workflows are unaffected.
+    """
+    runtime = open_runtime()
+    try:
+        return runtime.ai_service()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except ConfigurationError as exc:
+        fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
 
 
 def load_catalogue() -> ContentCatalogue:

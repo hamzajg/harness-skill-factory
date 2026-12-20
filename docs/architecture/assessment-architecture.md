@@ -46,6 +46,8 @@ Input includes only the challenge manifest, rubric, learner-authorized submissio
 - State uncertainty and context limitations.
 - Never modify files, execute commands, or decide progression.
 
+As implemented in M6, the evaluator returns a single JSON object validated against `schemas/ai-assessment-draft.schema.json` (draft schema version `1.0.0`) and parsed into the closed, immutable `AiAssessmentDraft` model; anything else — prose, an unsupported schema version, an unknown criterion, an out-of-scale score, or a reference to evidence that was not supplied — is rejected with no record written. A finding may cite supplied evidence (`command:<id>`, `file:`, `test:`, `explanation:`, `artifact:`); a finding that cites none must be labelled as a reasoned observation via its `interpretation`, so a judgement is never presented as a bare fact. The recorded assessment names the evaluator's `provider`, `model`, and `prompt_version` as non-secret provenance and never stores an API key. Both the HSF-managed path (HSF calls a configured provider) and the host-managed path (a host coding assistant returns a draft that HSF validates and records) converge on this same contract and append through the same `AssessmentService`, so reassessment preserves history.
+
 ## Human control
 
 The learner can inspect, dispute, or request reassessment of AI findings. The system should preserve the original assessment and append a subsequent assessment rather than rewriting history.

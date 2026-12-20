@@ -319,9 +319,82 @@ class ContinueOutcome(_Contract):
     path_complete: bool
 
 
+class PackageCriterionOutcome(_Contract):
+    """One rubric criterion offered to a host for host-managed assessment."""
+
+    criterion_id: str
+    title: str
+    competency_id: str
+    weight: float
+    expectation: str
+
+
+class PackageEvidenceOutcome(_Contract):
+    """One recorded deterministic evidence row offered to a host to reason about."""
+
+    evidence_id: str
+    adapter: str
+    status: str
+    authoritative: bool
+    exit_code: int | None = None
+
+
+class PackageFileOutcome(_Contract):
+    """One captured submission file's bounded text, offered to a host as untrusted data."""
+
+    path: str
+    text: str
+    truncated: bool
+
+
+class AssessmentPackageOutcome(_Contract):
+    """The bounded, read-only package a host needs to assess the active submission itself (M6).
+
+    This is the host-managed counterpart of the prompt the HSF-managed provider
+    path would send: the same pinned versions, rubric, evidence, and bounded
+    submission contents, and no secret. It carries no writable path and no
+    credential; the host returns a draft that HSF validates and records through
+    the same append-only assessment path.
+    """
+
+    submission_id: str
+    assignment_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    manifest_digest: str
+    rubric_id: str
+    rubric_version: str
+    rubric_digest: str
+    scale_min: int
+    scale_max: int
+    criteria: tuple[PackageCriterionOutcome, ...] = ()
+    evidence: tuple[PackageEvidenceOutcome, ...] = ()
+    files: tuple[PackageFileOutcome, ...] = ()
+    draft_schema_version: str
+    prompt_version: str
+    instructions: str
+    note: str
+
+
+class AssessmentRecordOutcome(_Contract):
+    """The outcome of recording a host-produced assessment draft.
+
+    ``assessment`` carries the same stored record ``hsf_get_assessment`` returns,
+    so a host-managed result and an HSF-managed result are compatible.
+    """
+
+    recorded: bool
+    message: str
+    assessment_id: str | None = None
+    assessment: AssessmentDetail | None = None
+
+
 __all__ = [
     "AssessmentContext",
     "AssessmentDetail",
+    "AssessmentPackageOutcome",
+    "AssessmentRecordOutcome",
     "AssignmentStatus",
     "ChallengeInfo",
     "ChallengeSummary",
@@ -336,6 +409,9 @@ __all__ = [
     "DeliverableSummary",
     "EvidenceSummary",
     "FindingOutcome",
+    "PackageCriterionOutcome",
+    "PackageEvidenceOutcome",
+    "PackageFileOutcome",
     "ScoreOutcome",
     "SkillContext",
     "SkillList",

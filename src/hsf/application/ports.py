@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from hsf.catalogue.repository import ChallengeRecord, SkillRecord
+from hsf.domain.ai import AiCompletionRequest, AiCompletionResponse
 from hsf.domain.assessment import Assessment
 from hsf.domain.assignment import Assignment, AssignmentStatus, ProgressionDecision
 from hsf.domain.submission import CheckEvidence, Submission
@@ -184,7 +185,37 @@ class CheckEvaluator(Protocol):
         ...
 
 
+@runtime_checkable
+class AiProvider(Protocol):
+    """A replaceable, provider-neutral text-generation client (M6).
+
+    The application depends only on this port, never on a provider SDK. A concrete
+    adapter in :mod:`hsf.ai` satisfies it structurally, so binding a different
+    provider never changes a use case. An unavailable provider is simply ``None``
+    at the composition root, and the deterministic workflows run unchanged.
+
+    ``name`` and ``model`` return non-secret identity for provenance. They must
+    never return an endpoint credential. ``complete`` performs one bounded call
+    and raises :class:`hsf.application.errors.AiProviderError` on any transport,
+    timeout, or decode failure, so a provider failure never becomes a silent
+    partial result.
+    """
+
+    def name(self) -> str:
+        """Return the provider's non-secret name, recorded as provenance."""
+        ...
+
+    def model(self) -> str:
+        """Return the model identifier, recorded as provenance."""
+        ...
+
+    def complete(self, request: AiCompletionRequest) -> AiCompletionResponse:
+        """Return the model's text for ``request``, or raise ``AiProviderError``."""
+        ...
+
+
 __all__ = [
+    "AiProvider",
     "AssessmentRepository",
     "AssignmentRepository",
     "Catalogue",

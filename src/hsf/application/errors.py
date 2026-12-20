@@ -61,7 +61,60 @@ class SubmissionNotAssessableError(AssessmentError):
     """
 
 
+class AiError(Exception):
+    """Base class for optional AI-assistance failures (M6).
+
+    AI is optional: every one of these describes a bounded, recoverable failure
+    of an optional capability and never leaves learner state changed.
+    """
+
+
+class AiUnavailableError(AiError):
+    """Raised when an AI capability is requested but no provider is configured."""
+
+
+class AiConsentRequiredError(AiError):
+    """Raised when context would be sent to a provider without explicit consent.
+
+    Sending challenge content or learner source to a model requires the learner's
+    clear consent and disclosure first (AGENTS.md). The provided consent value must
+    also match the resolved context, so a caller cannot authorize one transfer and
+    receive another.
+    """
+
+
+class AiPolicyError(AiError):
+    """Raised when a requested AI capability is not permitted by the practice mode.
+
+    For example a hint above the challenge's approved level, or implementation
+    code in ``pure-craft`` mode. This is a declared limit enforced at the HSF
+    boundary, not a sandbox against a separate host agent.
+    """
+
+
+class AiProviderError(AiError):
+    """Raised by a provider adapter on transport, timeout, or decode failure.
+
+    Adapters translate their SDK or HTTP errors into this type at the boundary, so
+    a raw provider exception never leaks through a use case.
+    """
+
+
+class AiOutputInvalidError(AiError):
+    """Raised when model output is not valid against the structured contract.
+
+    Invalid or unsupported output is rejected safely rather than stored or
+    trusted (M6 acceptance 3).
+    """
+
+
 __all__ = [
+    "AiConsentRequiredError",
+    "AiError",
+    "AiOutputInvalidError",
+    "AiPolicyError",
+    "AiProviderError",
+    "AiUnavailableError",
     "AssessmentError",
     "AssessmentInputError",
     "AssessmentNotFoundError",

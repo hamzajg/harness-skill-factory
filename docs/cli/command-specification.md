@@ -24,6 +24,10 @@ This document is the detailed command contract. See `docs/product/cli-experience
 | `hsf mentor` | Ask policy-compliant mentor | Sends authorized context to configured model |
 | `hsf hint` | Request graduated hint | Sends authorized context to configured model |
 
+## AI assistance
+
+AI is optional. With no provider configured, `hsf mentor`, `hsf hint`, and `hsf review --ai` fail with the runtime-unavailable exit code and every deterministic command runs unchanged. When a provider is configured, each AI command discloses exactly what will be sent and requires `--yes`; without it the command exits with the consent-required code. `hsf hint --level` can only request a level the challenge's `ai_policy.hint_level` approves. `hsf review --ai` records a validated qualitative assessment and preserves any earlier assessment rather than overwriting it.
+
 ## Error semantics
 
 Use distinct, actionable errors for unknown skill/challenge, invalid content, unmet prerequisites, active assignment, missing runtime, unsupported adapter, user-declined execution, test failure, snapshot failure, AI unavailable, AI consent declined, and corrupt local state.

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harness-skill-factory.dev/schemas/ai-assessment-draft.schema.json",
+  "title": "HSF AI Assessment Draft",
+  "description": "The structured response an AI evaluator (an HSF-configured provider or a host coding assistant) must return. It is validated before it is mapped onto the assessment schema (M6). The draft never carries file paths to rewrite, execution results, or progression decisions: it can only supply qualitative criterion judgements and findings that cite the supplied evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this structured response contract. A draft whose version differs is rejected rather than coerced.",
+      "type": "string"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion_id"
+        ],
+        "properties": {
+          "criterion_id": {
+            "type": "string"
+          },
+          "score": {
+            "description": "Integer score on the rubric's declared scale, or null to leave the criterion unassessed.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "The explanation for a scored criterion. Required when a score is supplied.",
+            "type": "string"
+          },
+          "evidence_refs": {
+            "description": "References to supplied evidence, for example 'file:<path>' or 'command:<evidence-id>'. A 'command:' reference must match a supplied evidence id; a test result cannot be invented.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason_not_assessed": {
+            "description": "Required when a criterion is left unassessed, so the gap is transparent and never treated as a zero.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "observation"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          "observation": {
+            "type": "string"
+          },
+          "interpretation": {
+            "description": "The judgement drawn from the observation. Required when a finding cites no evidence, so a reasoned suggestion is labelled rather than presented as a fact.",
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "evidence_refs": {
+            "description": "References to supplied evidence. Empty means the finding is a reasoned suggestion without direct evidence, which then requires an interpretation.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

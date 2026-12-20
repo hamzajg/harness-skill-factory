@@ -123,7 +123,11 @@ class AssessmentService:
         submission_id: str,
         *,
         judgements: Sequence[CriterionJudgement] = (),
+        findings: Sequence[AssessmentFinding] = (),
         limitations: Sequence[str] = (),
+        provider: str | None = None,
+        model: str | None = None,
+        prompt_version: str | None = None,
     ) -> Assessment:
         """Assess an immutable submission and append the resulting record.
 
@@ -132,6 +136,13 @@ class AssessmentService:
         snapshot or another challenge content version. ``judgements`` supplies the
         criterion-level results; a criterion with no judgement is recorded as
         ``not_assessed`` rather than as zero.
+
+        ``provider``/``model``/``prompt_version`` name the non-secret evaluator
+        provenance when the caller is an AI capability (M6). They are recorded on
+        the assessment's evaluator and never carry a credential. ``findings`` are
+        additional (for example AI-produced) observations appended after the
+        deterministic findings; they can add context but can never alter the
+        deterministic evidence, files, canonical content, or progression.
         """
         submission = self._submissions.get(submission_id)
         if submission is None:
@@ -150,7 +161,7 @@ class AssessmentService:
         self._require_same_content(submission, record.content_digest)
 
         bound = self._bound_evidence(submission)
-        findings = self._deterministic_findings(bound)
+        deterministic = self._deterministic_findings(bound)
         criteria = self._criterion_results(record.rubric, judgements, bound)
         competencies = _competency_rollup(record.rubric, criteria)
         score = _score_summary(record.rubric, criteria)
@@ -171,11 +182,16 @@ class AssessmentService:
             assessed_at=self._clock(),
             status=status,
             verdict=verdict,
-            evaluator=AssessmentEvaluator(deterministic_engine_version=self._engine_version),
+            evaluator=AssessmentEvaluator(
+                deterministic_engine_version=self._engine_version,
+                provider=provider,
+                model=model,
+                prompt_version=prompt_version,
+            ),
             criteria=criteria,
             competencies=competencies,
-            findings=findings,
-            limitations=_limitations(submission, criteria, judgements, limitations),
+            findings=(*deterministic, *findings),
+            limitations=_limitations(submission, criteria, judgements, provider, limitations),
             score_summary=score,
         )
         self._assessments.add(assessment)
@@ -186,7 +202,11 @@ class AssessmentService:
         assignment_id: str,
         *,
         judgements: Sequence[CriterionJudgement] = (),
+        findings: Sequence[AssessmentFinding] = (),
         limitations: Sequence[str] = (),
+        provider: str | None = None,
+        model: str | None = None,
+        prompt_version: str | None = None,
     ) -> Assessment:
         """Assess the most recent submission of ``assignment_id``.
 
@@ -200,7 +220,15 @@ class AssessmentService:
             raise SubmissionNotFoundError(
                 f"Assignment {assignment_id!r} has no submission to review. Capture one with 'hsf submit' first."
             )
-        return self.review(submissions[-1].id, judgements=judgements, limitations=limitations)
+        return self.review(
+            submissions[-1].id,
+            judgements=judgements,
+            findings=findings,
+            limitations=limitations,
+            provider=provider,
+            model=model,
+            prompt_version=prompt_version,
+        )
 
     # -- Reads -------------------------------------------------------------
 
@@ -475,6 +503,7 @@ def _limitations(
     submission: Submission,
     criteria: Sequence[CriterionResult],
     judgements: Sequence[CriterionJudgement],
+    provider: str | None,
     extra: Sequence[str],
 ) -> tuple[str, ...]:
     limitations: list[str] = []
@@ -487,7 +516,13 @@ def _limitations(
     if not judgements:
         limitations.append("No criterion evaluation was supplied; this review records deterministic evidence only.")
     if any(judgement.origin == "qualitative" and judgement.score is not None for judgement in judgements):
-        limitations.append("Qualitative judgements were supplied by a reviewer; no AI evaluation is involved (M6).")
+        if provider is None:
+            limitations.append("Qualitative judgements were supplied by a reviewer; no AI evaluation is involved (M6).")
+        else:
+            limitations.append(
+                f"Qualitative judgements were produced by an AI evaluator ({provider}); they are evaluator "
+                "judgement, not deterministic results, and are distinguishable by their origin."
+            )
     if not submission.recoverable:
         limitations.append(
             "The submission's file contents were not captured (legacy snapshot); only recorded evidence was used."

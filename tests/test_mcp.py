@@ -48,10 +48,10 @@ FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
 
-#: The tools the adapter ships. ``hsf_request_hint`` (needs M6 AI) and
-#: ``hsf_record_assessment`` (writing an assessment belongs with M6 AI-assisted
-#: generation) remain deferred; M5 adds read access to stored assessments. This
-#: set is asserted exactly so a generic tool can never slip in.
+#: The tools the adapter ships. M6 adds the host-managed assessment flow
+#: (``hsf_get_assessment_package`` supply the exact artifacts, then
+#: ``hsf_record_assessment`` validate and record a structured draft). This set is
+#: asserted exactly so a generic tool can never slip in.
 EXPECTED_TOOLS = {
     "hsf_list_skills",
     "hsf_get_current_assignment",
@@ -60,6 +60,8 @@ EXPECTED_TOOLS = {
     "hsf_submit",
     "hsf_get_assessment_context",
     "hsf_get_assessment",
+    "hsf_get_assessment_package",
+    "hsf_record_assessment",
     "hsf_continue",
 }
 

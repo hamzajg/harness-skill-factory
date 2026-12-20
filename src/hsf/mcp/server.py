@@ -31,18 +31,22 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 
 from hsf import __version__
-from hsf.application.errors import AssignmentError
+from hsf.application.ai import AssessmentPackage
+from hsf.application.errors import AiError, AssignmentError
 from hsf.application.practice import CheckRunResult, PracticeRecord, PracticeService, PracticeTarget, SubmissionResult
 from hsf.application.service import AssignmentView
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord
+from hsf.config.settings import ConfigurationError
 from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResult, CriterionResult
 from hsf.domain.models import Challenge, Skill
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.mcp.contracts import (
     AssessmentContext,
     AssessmentDetail,
+    AssessmentPackageOutcome,
+    AssessmentRecordOutcome,
     AssignmentStatus,
     ChallengeInfo,
     ChallengeSummary,
@@ -57,6 +61,9 @@ from hsf.mcp.contracts import (
     DeliverableSummary,
     EvidenceSummary,
     FindingOutcome,
+    PackageCriterionOutcome,
+    PackageEvidenceOutcome,
+    PackageFileOutcome,
     ScoreOutcome,
     SkillContext,
     SkillList,
@@ -79,7 +86,8 @@ _ERROR_LIMIT: Final = 600
 _INSTRUCTIONS: Final = (
     "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
     "skills, inspect the active assignment and challenge, read the assessment rubric, run the "
-    "challenge's declared checks, capture a submission, read any stored assessment, and record a "
+    "challenge's declared checks, capture a submission, read any stored assessment, request a bounded "
+    "assessment package for host-managed evaluation, record a validated assessment draft, and record a "
     "continuation. HSF does not expose "
     "shell, filesystem, or database tools; use your host's own tools for development work. Practice "
     "mode is a declared policy, not an enforced sandbox, and MCP cannot disable your host's native "
@@ -91,6 +99,15 @@ _ASSESSMENT_NOTE: Final = (
     "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "
     "is recorded by 'hsf review' and pinned to the exact challenge and rubric it was scored against; these "
     "tools never derive a new verdict."
+)
+
+_PACKAGE_NOTE: Final = (
+    "A bounded, read-only package for a host-managed assessment. It contains the pinned challenge and rubric "
+    "versions, the recorded deterministic evidence, and the captured submission files as untrusted data, and "
+    "no secret, credential, or writable path. Analyse it with your own tools, then return a draft matching "
+    "the supplied ai-assessment-draft contract to 'hsf_record_assessment'; HSF validates and records it "
+    "through the same append-only path the CLI uses. HSF never executes the model's output and never changes "
+    "your files."
 )
 
 
@@ -229,6 +246,58 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
         with _translated(ToolError):
             assessment = runtime.assessment_service().get(assessment_id)
         return _assessment_detail(assessment)
+
+    @server.tool(name="hsf_get_assessment_package")
+    def hsf_get_assessment_package() -> AssessmentPackageOutcome:
+        """Return the bounded, read-only package a host needs to assess the active submission itself.
+
+        This is the host-managed counterpart of the provider path: the same pinned
+        versions, rubric, deterministic evidence, and bounded submission contents.
+        Analysing it requires no HSF-configured provider; the host returns a draft
+        to :func:`hsf_record_assessment`, which validates and records it.
+        """
+        with _translated(ToolError):
+            package = runtime.ai_service().package()
+        return _package_outcome(package)
+
+    @server.tool(name="hsf_record_assessment")
+    def hsf_record_assessment(
+        draft: str,
+        provider: str,
+        model: str,
+        prompt_version: str,
+        confirm: bool = False,
+    ) -> AssessmentRecordOutcome:
+        """Validate and record a host-produced assessment draft; requires confirmation.
+
+        The draft is validated exactly as an HSF-managed model response is, then
+        recorded through the same append-only path, so a host-managed result and an
+        HSF-managed result are compatible. The provenance fields name the host's
+        provider, model, and prompt version; they must never be a credential.
+        Recording appends state, so it is deliberately confirmed.
+        """
+        with _translated(ToolError):
+            service = runtime.ai_service()
+            if not confirm:
+                return AssessmentRecordOutcome(
+                    recorded=False,
+                    message=(
+                        "Recording an assessment appends an immutable, evidence-linked record for the active "
+                        "assignment's latest submission. Re-call with confirm=true to proceed."
+                    ),
+                )
+            assessment = service.record_assessment(
+                draft,
+                provider=provider,
+                model=model,
+                prompt_version=prompt_version,
+            )
+        return AssessmentRecordOutcome(
+            recorded=True,
+            message=f"Recorded assessment {assessment.id}.",
+            assessment_id=assessment.id,
+            assessment=_assessment_detail(assessment),
+        )
 
     @server.tool(name="hsf_continue")
     def hsf_continue(reason: str | None = None) -> ContinueOutcome:
@@ -596,6 +665,50 @@ def _assessment_context(
     )
 
 
+def _package_outcome(package: AssessmentPackage) -> AssessmentPackageOutcome:
+    """Map a bounded assessment package onto the stable MCP contract."""
+    return AssessmentPackageOutcome(
+        submission_id=package.submission_id,
+        assignment_id=package.assignment_id,
+        challenge_id=package.challenge_id,
+        challenge_version=package.challenge_version,
+        content_digest=package.content_digest,
+        manifest_digest=package.manifest_digest,
+        rubric_id=package.rubric_id,
+        rubric_version=package.rubric_version,
+        rubric_digest=package.rubric_digest,
+        scale_min=package.scale_min,
+        scale_max=package.scale_max,
+        criteria=tuple(
+            PackageCriterionOutcome(
+                criterion_id=item.id,
+                title=item.title,
+                competency_id=item.competency_id,
+                weight=item.weight,
+                expectation=item.expectation,
+            )
+            for item in package.criteria
+        ),
+        evidence=tuple(
+            PackageEvidenceOutcome(
+                evidence_id=item.id,
+                adapter=item.adapter,
+                status=item.status,
+                authoritative=item.authoritative,
+                exit_code=item.exit_code,
+            )
+            for item in package.evidence
+        ),
+        files=tuple(
+            PackageFileOutcome(path=item.path, text=item.text, truncated=item.truncated) for item in package.files
+        ),
+        draft_schema_version=package.draft_schema_version,
+        prompt_version=package.prompt_version,
+        instructions=package.instructions,
+        note=_PACKAGE_NOTE,
+    )
+
+
 # -- Shared plumbing -------------------------------------------------------
 
 
@@ -610,7 +723,7 @@ def _translated(error_type: type[Exception]) -> Iterator[None]:
         yield
     except error_type:
         raise
-    except (CatalogueError, AssignmentError, RunnerError, WorkspaceError) as exc:
+    except (CatalogueError, AssignmentError, RunnerError, WorkspaceError, AiError, ConfigurationError) as exc:
         raise error_type(_bounded(str(exc), _ERROR_LIMIT)[0]) from exc
 
 

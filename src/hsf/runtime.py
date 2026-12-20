@@ -16,6 +16,8 @@ reachable content root.
 
 from __future__ import annotations
 
+from hsf.ai import build_provider
+from hsf.application.ai import AiService
 from hsf.application.assessment import AssessmentService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
@@ -23,6 +25,7 @@ from hsf.application.storage import StorageService
 from hsf.application.workspace import WorkspaceService
 from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.catalogue.repository import ContentCatalogue
+from hsf.config.ai import load_ai_settings
 from hsf.config.settings import Settings
 from hsf.persistence.assessments import SqliteAssessmentRepository
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
@@ -118,6 +121,25 @@ class Runtime:
             SqliteSubmissionRepository(self._database),
             SqliteAssignmentRepository(self._database),
             SqliteAssessmentRepository(self._database),
+        )
+
+    def ai_service(self) -> AiService:
+        """Return the bounded, optional AI capability use case for this home.
+
+        The provider is optional: it is resolved from the environment only, so no
+        credential is ever read from or written to ``config.toml``, the database,
+        or a report. When no provider is configured the service is still
+        constructible — every AI capability raises a clear error — so the
+        deterministic workflows run unchanged (PRINCIPLES §6).
+        """
+        return AiService(
+            self.catalogue,
+            self.progression_service(),
+            SqliteSubmissionRepository(self._database),
+            SqliteAssignmentRepository(self._database),
+            self.assessment_service(),
+            FileSystemArtifactStore(self._settings.artifacts_root),
+            provider=build_provider(load_ai_settings()),
         )
 
 

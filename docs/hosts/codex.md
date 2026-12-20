@@ -57,6 +57,8 @@ subdirectories, with later files taking precedence). Add a section like this to 
 This project uses Harness Skill Factory (HSF) for practice. Use the HSF MCP tools for the learning
 lifecycle only; use your own tools for development work.
 
+- If no path is selected yet, call `hsf_list_skills`, then `hsf_select_path` with the learner's chosen
+  skill id, then `hsf_start_challenge` to pin the next eligible challenge and prepare its workspace.
 - Inspect the assignment with `hsf_get_current_assignment`, read the challenge and rubric, and run the
   challenge's declared checks with `hsf_run_checks`.
 - Before running checks or capturing a submission (`hsf_submit`), show the learner the resolved consent

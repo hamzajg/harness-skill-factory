@@ -7,19 +7,28 @@ These are logical modules. Do not split them into separate processes for the ini
 The layers point inward, and dependencies only ever cross inward:
 
 ```
-delivery (CLI, MCP; HTTP later) -> application -> domain
+delivery (CLI, MCP, HTTP)      -> application -> domain
 infrastructure adapters        -> application-owned ports
 ```
 
-- The **domain** is the innermost layer. It imports only itself and the standard library; it never imports CLI, database, process-runner, presentation, or provider SDK types.
+- The **domain** is the innermost layer. It imports only itself and the standard library; it never imports CLI, MCP, web-framework, database, process-runner, presentation, or provider SDK types.
 - The **application** layer owns the ports it depends on. Those ports are small `typing.Protocol` interfaces in `hsf.application.ports`: repositories, artifact storage (`hsf.artifacts.store.ArtifactStore`), catalogue access, and runner/check execution. Concrete adapters satisfy a port structurally, without importing it, so the dependency arrow stays adapter -> port.
 - The application layer must not import Typer, FastAPI, the MCP SDK, renderer/Jinja2 types, or the concrete SQLite repositories. Adapters translate their own errors into domain/application errors at the boundary, so raw `sqlite3` or framework exceptions never leak through a use case.
 - A single composition root, `hsf.runtime.Runtime`, is the only place that binds configuration and concrete adapters (SQLite repositories, filesystem artifact store, runner adapters, renderer) to the use cases. Every delivery adapter consumes that one runtime, so CLI, MCP, and HTTP share identical wiring. The runtime is not a service locator: domain and application code never reach back into it.
-- `tests/test_architecture.py` enforces this direction (domain purity, application behind ports, and concrete persistence only reachable from the composition root), so the boundary cannot silently erode.
+- The three delivery adapters are peers. None of them re-implements a workflow that another already owns: `hsf path use`/`hsf challenge next`/`hsf open` and the MCP `hsf_select_path`/`hsf_start_challenge` tools resolve to the same progression and workspace use cases, and the REST routes bind the same services. The MCP server and the REST service are optional extras so ordinary CLI startup never imports the MCP SDK or the web framework.
+- `tests/test_architecture.py` enforces this direction (domain purity, application behind ports, package-level import rules for the delivery and infrastructure packages, and concrete persistence only reachable from the composition root), so the boundary cannot silently erode.
 
 ## CLI
 
 Owns command parsing, validation of command arguments, interactive confirmations, terminal output, and exit codes. It delegates business behaviour to application use cases.
+
+## MCP adapter
+
+Owns the MCP transport (stdio JSON-RPC), the tool/resource/prompt surface, and the translation between the protocol's untyped JSON payloads and the domain-specific contract types in `hsf.mcp.contracts`. It is the **AI-tool integration interface**: an AI coding host drives the learning lifecycle through these tools. It reuses the same application use cases as the CLI, places no progression/workspace/assessment logic in handlers, and exposes no non-learning capability (no shell, arbitrary file, or SQL tool). State-changing tools keep explicit learner intent: `hsf_run_checks`/`hsf_submit` require `confirm=true` and re-derive consent in the runtime, and path selection/starting a challenge are explicit, structured requests. Only this package imports the MCP SDK.
+
+## HTTP (REST) adapter
+
+Owns the versioned HTTP surface (routing, request/response DTOs, status codes, the local-origin/bearer/JSON request guard, and error-envelope translation). It is the **general application interface**: a language-agnostic local API for web clients, scripts, and other tools. Routes validate narrow inputs, delegate to a runtime service, and serialize explicit DTOs only — never a database row, internal domain object, workspace path, or artifact reference. Only this package imports the web framework. The local `serve` service is a local security boundary (loopback-first, token-gated writes), not a hardened multi-user remote deployment.
 
 ## Content catalogue
 

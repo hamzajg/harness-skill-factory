@@ -148,6 +148,47 @@ class ChallengeInfo(_Contract):
     pass_required_for_completion: bool | None = None
 
 
+class PathSelectionOutcome(_Contract):
+    """The skill path a learner selected, without its local directory.
+
+    Selecting a path only records the choice; it creates no assignment. The host
+    then calls ``hsf_start_challenge`` to resolve and pin the next challenge.
+    """
+
+    skill_id: str
+    title: str
+    version: str
+    challenge_count: int
+    practice_modes: tuple[str, ...] = ()
+    message: str
+
+
+class ChallengeStartOutcome(_Contract):
+    """The active assignment after starting (or reusing) the next eligible challenge.
+
+    This is the agent-first counterpart of ``hsf path use`` followed by
+    ``hsf challenge next`` and ``hsf open``: it pins the challenge, creates the
+    assignment, provisions the learner workspace, and returns the assignment and
+    the challenge instructions. ``created`` is ``False`` when an already-open
+    assignment was reused, so a retried request never creates a duplicate. It
+    carries no absolute workspace path.
+    """
+
+    assignment_id: str
+    skill_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    practice_mode: str
+    status: str
+    created: bool
+    workspace_prepared: bool
+    starter_files_copied: int
+    learner_files_preserved: int
+    challenge: ChallengeInfo
+    message: str
+
+
 class CheckOutcome(_Contract):
     """One recorded check result, with bounded output text."""
 
@@ -439,6 +480,7 @@ __all__ = [
     "AssessmentRecordOutcome",
     "AssignmentStatus",
     "ChallengeInfo",
+    "ChallengeStartOutcome",
     "ChallengeSummary",
     "CheckOutcome",
     "CheckRunOutcome",
@@ -456,6 +498,7 @@ __all__ = [
     "PackageCriterionOutcome",
     "PackageEvidenceOutcome",
     "PackageFileOutcome",
+    "PathSelectionOutcome",
     "ScoreOutcome",
     "SkillContext",
     "SkillList",

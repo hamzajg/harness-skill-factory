@@ -25,14 +25,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Final
+from typing import Final, cast, get_args
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 
 from hsf import __version__
 from hsf.application.ai import AssessmentPackage
-from hsf.application.errors import AiError, AssignmentError
+from hsf.application.errors import AiError, AssignmentError, NoSelectedPathError
 from hsf.application.practice import CheckRunResult, PracticeRecord, PracticeService, PracticeTarget, SubmissionResult
 from hsf.application.service import AssignmentView
 from hsf.catalogue.errors import CatalogueError
@@ -41,7 +41,7 @@ from hsf.catalogue.repository import ChallengeRecord
 from hsf.config.settings import ConfigurationError
 from hsf.domain.ai import HOST_ASSESSMENT_DISCLOSURE, HostAssessmentConsent
 from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResult, CriterionResult
-from hsf.domain.models import Challenge, Skill
+from hsf.domain.models import Challenge, PracticeMode, Skill
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.mcp.contracts import (
     AssessmentContext,
@@ -50,6 +50,7 @@ from hsf.mcp.contracts import (
     AssessmentRecordOutcome,
     AssignmentStatus,
     ChallengeInfo,
+    ChallengeStartOutcome,
     ChallengeSummary,
     CheckOutcome,
     CheckRunOutcome,
@@ -67,6 +68,7 @@ from hsf.mcp.contracts import (
     PackageCriterionOutcome,
     PackageEvidenceOutcome,
     PackageFileOutcome,
+    PathSelectionOutcome,
     ScoreOutcome,
     SkillContext,
     SkillList,
@@ -88,7 +90,8 @@ _ERROR_LIMIT: Final = 600
 #: host that only reads the leading text still understands the boundary.
 _INSTRUCTIONS: Final = (
     "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
-    "skills, inspect the active assignment and challenge, read the assessment rubric, run the "
+    "skills, select a skill path, start the next challenge (which pins an assignment and provisions its "
+    "workspace), inspect the active assignment and challenge, read the assessment rubric, run the "
     "challenge's declared checks, capture a submission, read any stored assessment, request a bounded "
     "host-managed assessment package (which requires explicit, submission-scoped consent), record a "
     "validated assessment draft, and record a continuation. HSF does not expose "
@@ -143,6 +146,63 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
             skills = runtime.catalogue.list_skills()
         return SkillList(items=tuple(_skill_summary(skill) for skill in skills), total=len(skills))
 
+    @server.tool(name="hsf_select_path")
+    def hsf_select_path(skill_id: str) -> PathSelectionOutcome:
+        """Select the skill path to practise; records the choice but creates no assignment.
+
+        This is the agent-first counterpart of ``hsf path use``. Choosing a
+        different path does not abandon an already-open assignment for another
+        skill; resolve that assignment before switching.
+        """
+        with _translated(ToolError):
+            record = runtime.progression_service().use_path(skill_id)
+        skill = record.skill
+        return PathSelectionOutcome(
+            skill_id=skill.id,
+            title=skill.title,
+            version=skill.version,
+            challenge_count=len(skill.challenge_ids),
+            practice_modes=tuple(skill.practice_modes),
+            message=(
+                f"Selected path {skill.id} (v{skill.version}). "
+                "Call hsf_start_challenge to resolve and start the next eligible challenge."
+            ),
+        )
+
+    @server.tool(name="hsf_start_challenge")
+    def hsf_start_challenge(practice_mode: str | None = None) -> ChallengeStartOutcome:
+        """Start the next eligible challenge, pinning its assignment and preparing its workspace.
+
+        This is the agent-first counterpart of ``hsf path use`` + ``hsf challenge
+        next`` + ``hsf open``: it reuses the active assignment when one is already
+        open, so a retried request never creates a duplicate. A path must be
+        selected first with ``hsf_select_path``. ``practice_mode``, when given,
+        must be one the challenge offers.
+        """
+        with _translated(ToolError):
+            progression = runtime.progression_service()
+            view = progression.next_challenge(practice_mode=_practice_mode(practice_mode))
+            prepared = runtime.workspace_service().prepare()
+        if view.created:
+            message = f"Created assignment {view.assignment.id} and prepared its workspace."
+        else:
+            message = f"Reused the active assignment {view.assignment.id}; its workspace is ready."
+        return ChallengeStartOutcome(
+            assignment_id=view.assignment.id,
+            skill_id=view.assignment.skill_id,
+            challenge_id=view.assignment.challenge_id,
+            challenge_version=view.assignment.challenge_version,
+            content_digest=view.assignment.content_digest,
+            practice_mode=view.assignment.practice_mode,
+            status=view.assignment.status,
+            created=view.created,
+            workspace_prepared=True,
+            starter_files_copied=len(prepared.copied),
+            learner_files_preserved=len(prepared.preserved),
+            challenge=_challenge_info(view.challenge),
+            message=message,
+        )
+
     @server.tool(name="hsf_get_current_assignment")
     def hsf_get_current_assignment() -> AssignmentStatus:
         """Return the active assignment, its status, and the scope its checks confirm."""
@@ -162,7 +222,7 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
                 challenge_record = runtime.catalogue.get_challenge(active.assignment.challenge_id)
             else:
                 challenge_record = runtime.catalogue.get_challenge(challenge_id)
-        return _challenge_info(challenge_record)
+        return _challenge_info(challenge_record.challenge)
 
     @server.tool(name="hsf_run_checks")
     def hsf_run_checks(confirm: bool = False, expected_consent: ConsentScope | None = None) -> CheckRunOutcome:
@@ -386,7 +446,7 @@ def _register_resources(server: MCPServer[None], runtime: Runtime) -> None:
     def hsf_challenge_resource(challenge_id: str) -> str:
         with _translated(ResourceError):
             challenge_record = runtime.catalogue.get_challenge(challenge_id)
-        return _challenge_info(challenge_record).model_dump_json(indent=2)
+        return _challenge_info(challenge_record.challenge).model_dump_json(indent=2)
 
     @server.resource(
         "hsf://rubric/{+challenge_id}",
@@ -435,18 +495,25 @@ def _register_prompts(server: MCPServer[None], runtime: Runtime) -> None:
     def hsf_practice_briefing() -> str:
         lines = [
             "You are assisting a learner who practises engineering skills with Harness Skill Factory (HSF).",
-            "Use the HSF tools for the learning lifecycle: inspect the assignment, read the challenge and",
-            "rubric, run the challenge's declared checks, and capture a submission. HSF exposes no shell or",
-            "file tools. Practice mode is a declared policy, not an enforced sandbox, and MCP cannot disable",
-            "your host's native tools. Ask the learner before running checks or capturing a submission, and",
-            "never present a verdict HSF did not record as evidence.",
+            "Use the HSF tools for the learning lifecycle: select a skill path (hsf_select_path), start the",
+            "next challenge (hsf_start_challenge), read the challenge and rubric, run the challenge's declared",
+            "checks, and capture a submission. HSF exposes no shell or file tools. Practice mode is a declared",
+            "policy, not an enforced sandbox, and MCP cannot disable your host's native tools. Ask the learner",
+            "before running checks or capturing a submission, and never present a verdict HSF did not record as",
+            "evidence.",
         ]
+        progression = runtime.progression_service()
         try:
-            view = runtime.progression_service().active()
+            view = progression.active()
+        except NoSelectedPathError:
+            lines.append(
+                "No skill path is selected yet. Call hsf_list_skills to choose one, then hsf_select_path with "
+                "its skill id before starting a challenge."
+            )
         except (AssignmentError, CatalogueError):
             lines.append(
-                "No active assignment is open. Start one in the CLI with 'hsf path use <skill-id>' and "
-                "'hsf challenge next'."
+                "A path is selected but no assignment is open. Call hsf_start_challenge to resolve and start "
+                "the next eligible challenge and prepare its workspace."
             )
         else:
             lines.append(
@@ -499,8 +566,7 @@ def _skill_context(skill: Skill, challenges: tuple[ChallengeRecord, ...]) -> Ski
     )
 
 
-def _challenge_info(record: ChallengeRecord) -> ChallengeInfo:
-    challenge = record.challenge
+def _challenge_info(challenge: Challenge) -> ChallengeInfo:
     execution = challenge.execution
     has_checks = execution is not None and execution.declares_runnable_checks()
     policy = challenge.ai_policy
@@ -781,6 +847,20 @@ def _bounded(text: str, limit: int) -> tuple[str, bool]:
     if len(text) <= limit:
         return text, False
     return text[:limit], True
+
+
+def _practice_mode(value: str | None) -> PracticeMode | None:
+    """Validate a requested practice mode against the domain's declared set.
+
+    The MCP protocol schema carries the mode as a plain string, so it is checked
+    here before the use case validates it against the challenge's offered modes.
+    """
+    if value is None:
+        return None
+    allowed = get_args(PracticeMode)
+    if value not in allowed:
+        raise ToolError(f"Unknown practice mode {value!r}. Choose one of: {', '.join(allowed)}.")
+    return cast("PracticeMode", value)
 
 
 def _active_target(service: PracticeService) -> PracticeTarget:

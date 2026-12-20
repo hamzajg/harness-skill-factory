@@ -20,16 +20,12 @@ and write identical learner state.
    python -m pip install -e ".[mcp]"
    ```
 
-2. Prepare learner state with the CLI once, so the host finds an active assignment:
-
-   ```bash
-   hsf init
-   hsf path use computer-science/fundamentals
-   hsf challenge next
-   ```
+2. No CLI step is strictly required to start practising. The server applies migrations on startup and
+   creates the local home and database as needed, and the host can bootstrap a session itself over MCP.
+   Running `hsf init` once is optional; it only writes a `config.toml` you can edit.
 
    Read-only tools work without an active assignment; assignment-scoped tools return an actionable
-   error telling the host to start one.
+   error telling the host how to start one.
 
 3. Confirm the server starts and speaks the protocol on stdout:
 
@@ -63,6 +59,8 @@ Tools:
 | Tool | Mutates state | Notes |
 |---|---|---|
 | `hsf_list_skills` | no | Validated skills in the local catalogue. |
+| `hsf_select_path` | selects a path | Records the practising skill; creates no assignment. |
+| `hsf_start_challenge` | creates an assignment | Starts the next eligible challenge and prepares its workspace; reuses an already-open assignment. |
 | `hsf_get_current_assignment` | no | Active assignment, status, and its consent scope. |
 | `hsf_get_challenge` | no | Defaults to the active challenge; accepts an explicit `challenge_id`. |
 | `hsf_run_checks` | records evidence | Requires `confirm=true`; runs the declared checks. |
@@ -79,6 +77,22 @@ and `hsf://assignment/current`. The prompt `hsf-practice-briefing` describes the
 
 No generic shell, arbitrary file read/write, raw SQL, or process tool is exposed. The host already has
 its own development tools; HSF exposes learning-lifecycle capabilities only.
+
+### Starting a session (agent-first)
+
+A host can take a learner from nothing to an active assignment without any CLI command:
+
+1. `hsf_list_skills` — show the available skill paths and let the learner choose one.
+2. `hsf_select_path` with the chosen `skill_id` — records the practising path. This is an explicit
+   learner choice; it creates no assignment.
+3. `hsf_start_challenge` — pins the next eligible challenge, creates its assignment, and provisions the
+   learner workspace, returning the assignment and the challenge instructions.
+
+Selecting a path and starting a challenge both delegate to the same application use cases the CLI
+(`hsf path use`, `hsf challenge next`, `hsf open`) uses, so the CLI and the host read and write the
+same learner state. `hsf_start_challenge` reuses an already-open assignment instead of creating a
+duplicate, so a retried request is safe. It never returns an absolute workspace path; the host uses its
+own file tools to work in the workspace the learner already has open.
 
 ### Confirmation contract
 

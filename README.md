@@ -27,7 +27,7 @@ The initial product is a local-first CLI practice environment. It selects a cura
 - Three example challenges, including a Python implementation exercise with starter code and tests.
 - Small, milestone-oriented implementation prompts for Codex, Claude Code, or another coding agent.
 
-This began as a **specification and content seed**. The implementation stack is now recorded in [`docs/decisions/ADR-006-implementation-stack.md`](docs/decisions/ADR-006-implementation-stack.md) (Python core; the web surface is deferred), and the M0 foundation, M1 content catalogue, M2 challenge engine, M3 practice workspace, M4 runner/submission slice, M5 evidence-linked assessment, and M6 optional AI assistance described below exist.
+This began as a **specification and content seed**. The implementation stack is now recorded in [`docs/decisions/ADR-006-implementation-stack.md`](docs/decisions/ADR-006-implementation-stack.md) (Python core; the browser frontend is still future work, while the local REST interface it will consume already exists), and the M0 foundation, M1 content catalogue, M2 challenge engine, M3 practice workspace, M4 runner/submission slice, M5 evidence-linked assessment, and M6 optional AI assistance described below exist.
 
 ## Start here
 

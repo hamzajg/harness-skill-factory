@@ -56,6 +56,8 @@ THIRD = support.REAL_THIRD_CHALLENGE
 #: asserted exactly so a generic tool can never slip in.
 EXPECTED_TOOLS = {
     "hsf_list_skills",
+    "hsf_select_path",
+    "hsf_start_challenge",
     "hsf_get_current_assignment",
     "hsf_get_challenge",
     "hsf_run_checks",
@@ -277,6 +279,130 @@ def test_get_current_assignment_reports_status_and_consent_scope() -> None:
     assert consent["adapter"] == "python-pytest"
     assert consent["checks_source"] == "canonical"
     assert consent["checks_digest"]
+
+
+# -- Learner bootstrap (Prompt 04, acceptance 1, 2, 3) ----------------------
+
+
+def test_select_path_records_the_choice_without_creating_an_assignment() -> None:
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    selection = result.structured_content
+    assert selection is not None
+    assert selection["skill_id"] == SKILL_ID
+    assert selection["challenge_count"] == 3
+    # Selecting a path is not a progression decision: no assignment exists yet.
+    assert _runtime().progression_service().history() == ()
+
+
+def test_select_path_is_idempotent() -> None:
+    async def script(client: Client) -> tuple[Any, Any]:
+        first = await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        second = await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return first, second
+
+    first, second = _session(_runtime(), script)
+
+    assert first.structured_content == second.structured_content
+
+
+def test_start_challenge_bootstraps_without_any_cli_command() -> None:
+    """A learner reaches an active assignment using only MCP tools (acceptance 1)."""
+
+    async def script(client: Client) -> Any:
+        skills = await client.call_tool("hsf_list_skills", {})
+        assert skills.structured_content["total"] == 1
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return await client.call_tool("hsf_start_challenge", {})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    started = result.structured_content
+    assert started is not None
+    assert started["created"] is True
+    assert started["challenge_id"] == FIRST
+    assert started["workspace_prepared"] is True
+    # The response carries the assignment and the challenge instructions.
+    assert started["challenge"]["id"] == FIRST
+    assert started["challenge"]["objectives"]
+    # ...but never an absolute workspace path.
+    assert "workspace" not in started
+    assert str(Path.home()) not in json.dumps(started)
+
+
+def test_start_challenge_reuses_the_active_assignment_on_retry() -> None:
+    """A retried start request reuses the open assignment instead of duplicating it (acceptance 3)."""
+    runtime = _runtime()
+
+    async def first(client: Client) -> Any:
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return await client.call_tool("hsf_start_challenge", {})
+
+    created = _session(runtime, first)
+
+    async def second(client: Client) -> Any:
+        return await client.call_tool("hsf_start_challenge", {})
+
+    reused = _session(runtime, second)
+
+    assert created.structured_content["created"] is True
+    assert reused.structured_content["created"] is False
+    assert reused.structured_content["assignment_id"] == created.structured_content["assignment_id"]
+    # Exactly one assignment exists; the retry created no duplicate.
+    assert len(runtime.progression_service().history()) == 1
+
+
+def test_start_challenge_without_a_selected_path_is_actionable() -> None:
+    async def script(client: Client) -> Any:
+        return await client.call_tool("hsf_start_challenge", {})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+    assert "path" in result.content[0].text.lower()
+
+
+def test_start_challenge_rejects_an_unknown_practice_mode() -> None:
+    async def script(client: Client) -> Any:
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return await client.call_tool("hsf_start_challenge", {"practice_mode": "telepathy"})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is True
+    assert "practice mode" in result.content[0].text.lower()
+
+
+def test_start_challenge_accepts_a_supported_practice_mode() -> None:
+    async def script(client: Client) -> Any:
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return await client.call_tool("hsf_start_challenge", {"practice_mode": "pure-craft"})
+
+    result = _session(_runtime(), script)
+
+    assert result.is_error is False
+    assert result.structured_content["practice_mode"] == "pure-craft"
+
+
+def test_cli_and_mcp_share_the_same_use_cases() -> None:
+    """MCP bootstrap state is exactly what the CLI reads back (acceptance 2)."""
+
+    async def script(client: Client) -> Any:
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        return await client.call_tool("hsf_start_challenge", {})
+
+    started = _session(_runtime(), script)
+
+    status = runner.invoke(app, ["path", "status", "--json"])
+    assert status.exit_code == 0
+    payload = json.loads(status.stdout)
+    assert payload["skill"] == SKILL_ID
+    assert payload["active_assignment"] == started.structured_content["assignment_id"]
 
 
 # -- Read-only tools never mutate progress (acceptance 5) -------------------

@@ -34,3 +34,29 @@ jobs:
         run: mypy
       - name: Tests
         run: pytest
+
+  adapters:
+    # Installs and exercises the real optional delivery adapters (the ``hsf[mcp]``
+    # MCP SDK and the ``hsf[serve]`` FastAPI/Starlette stack). The default
+    # ``quality`` job installs only ``.[dev]``, where the adapter tests
+    # ``pytest.importorskip`` and are skipped; this job proves the MCP server and
+    # REST service actually start and answer calls against the real SDK and web
+    # framework, not against stubs. Runs a single Python version so the full
+    # matrix is not duplicated.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install with adapter extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,mcp]"
+      - name: Assert the optional adapters are installed
+        # Fails fast if the SDK/framework is missing, so the adapter tests below
+        # can never pass by silently skipping their imports.
+        run: python -c "import mcp, fastapi, uvicorn, httpx; print('MCP SDK and REST stack importable')"
+      - name: Adapter integration tests (real MCP SDK and FastAPI)
+        run: pytest tests/test_mcp.py tests/test_api.py

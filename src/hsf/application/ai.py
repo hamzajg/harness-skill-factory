@@ -38,7 +38,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from hsf.application.assessment import AssessmentService, CriterionJudgement
+from hsf.application.assessment import EVIDENCE_REF_PREFIX, AssessmentService, CriterionJudgement
 from hsf.application.errors import (
     AiConsentRequiredError,
     AiOutputInvalidError,
@@ -81,9 +81,7 @@ _TIMEOUT_SECONDS = 60.0
 _MAX_TEXT_CHARS = 8000
 
 #: Evidence-reference prefixes the evaluator may cite.
-_ALLOWED_REF_PREFIXES = ("file:", "test:", "command:", "explanation:", "artifact:")
-#: Prefix used when a reference names a recorded check-evidence row.
-_EVIDENCE_REF_PREFIX = "command:"
+_ALLOWED_REF_PREFIXES = ("file:", "test:", EVIDENCE_REF_PREFIX, "explanation:", "artifact:")
 
 _MENTOR_SYSTEM = (
     "You are HSF's mentor capability. Explain concepts and ask guiding questions that help a learner reason "
@@ -555,7 +553,7 @@ class AiService:
         return tuple(findings)
 
     def _allowed_refs(self, submission: Submission) -> frozenset[str]:
-        return frozenset(f"{_EVIDENCE_REF_PREFIX}{item.id}" for item in self._evidence_for(submission))
+        return frozenset(f"{EVIDENCE_REF_PREFIX}{item.id}" for item in self._evidence_for(submission))
 
     def _evidence_for(self, submission: Submission) -> tuple[CheckEvidence, ...]:
         evidence: list[CheckEvidence] = []
@@ -843,7 +841,7 @@ def _require_valid_refs(refs: Sequence[str], allowed_command_refs: frozenset[str
                 f"Model output for {what} cited {ref!r}, which is not a supported evidence reference. "
                 f"Supported prefixes: {', '.join(_ALLOWED_REF_PREFIXES)}."
             )
-        if ref.startswith(_EVIDENCE_REF_PREFIX) and ref not in allowed_command_refs:
+        if ref.startswith(EVIDENCE_REF_PREFIX) and ref not in allowed_command_refs:
             raise AiOutputInvalidError(
                 f"Model output for {what} cited {ref!r}, which does not match any supplied check evidence. "
                 "A test result cannot be invented."

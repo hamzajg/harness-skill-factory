@@ -23,7 +23,6 @@ hsf open
 hsf test
 hsf submit
 hsf review
-hsf revise
 hsf continue
 ```
 
@@ -33,7 +32,7 @@ hsf continue
 - `test` invokes only declared, supported adapters. Before running, it discloses the adapter, the resolved checks, and that execution is an ordinary local subprocess with the learner's permissions that is not a sandbox. It requires explicit per-run consent, scoped to the challenge identity, content digest, check definition, and adapter; consent is never persisted and is never inferred from a previous challenge.
 - `submit` captures a new immutable attempt. It does not push to Git or any remote.
 - `review` evaluates the latest submission. AI evaluation requires configured credentials/provider and a clear consent step. Deterministic review must still work without AI.
-- `revise` reopens the current assignment workspace. It does not alter previous snapshots.
+- To revise, edit the assignment workspace and run `hsf submit` again: each attempt is a new immutable snapshot and never alters an earlier one.
 - `continue` records a progression decision and resolves the next challenge.
 
 ## History and reports
@@ -52,7 +51,7 @@ History is append-only from the learner's perspective. Reports identify the chal
 ```bash
 hsf mentor
 hsf hint
-hsf review --with-ai
+hsf review --ai
 ```
 
 These are capability commands, not autonomous agents. They must enforce the challenge's assistance policy. The CLI should state what context will be sent to an external provider before the first transfer and support local providers where implemented.
@@ -68,4 +67,4 @@ These are capability commands, not autonomous agents. They must enforce the chal
 
 ## Initial implementation subset
 
-The first vertical slice should implement: `init`, `skills list`, `skills show`, `path use`, `path status`, `challenge next`, `challenge show`, `open`, `test`, `submit`, `review`, `revise`, `continue`, and `history`. Other commands can be added when a concrete workflow requires them.
+The first vertical slice should implement: `init`, `skills list`, `skills show`, `path use`, `path status`, `challenge next`, `challenge show`, `open`, `test`, `submit`, `review`, `continue`, and `history`. Other commands can be added when a concrete workflow requires them.

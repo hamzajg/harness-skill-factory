@@ -21,6 +21,11 @@ MIGRATIONS_DIRNAME: Final = "migrations"
 MIGRATIONS_TABLE: Final = "schema_migrations"
 _MIGRATIONS_GLOB: Final = "*.sql"
 
+#: Milliseconds a connection waits for a held write lock before raising. Without
+#: this, a short-lived CLI write racing a long-running ``serve``/``mcp`` write
+#: fails immediately with ``database is locked``.
+BUSY_TIMEOUT_MS: Final = 5000
+
 logger = get_logger(__name__)
 
 
@@ -68,11 +73,18 @@ class Database:
         return self._path
 
     def connect(self) -> sqlite3.Connection:
-        """Open a connection, creating the parent directory if needed."""
+        """Open a connection, creating the parent directory if needed.
+
+        The connection waits for a held write lock instead of failing at once, and
+        WAL journalling lets the long-running ``serve``/``mcp`` processes read
+        concurrently with short-lived CLI writes.
+        """
         self._path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self._path)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
     def apply_migrations(self) -> list[str]:

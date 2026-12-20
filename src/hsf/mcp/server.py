@@ -456,7 +456,7 @@ def _skill_context(skill: Skill, challenges: tuple[ChallengeRecord, ...]) -> Ski
 def _challenge_info(record: ChallengeRecord) -> ChallengeInfo:
     challenge = record.challenge
     execution = challenge.execution
-    has_checks = bool(execution is not None and execution.mode == "adapter" and execution.adapter and execution.checks)
+    has_checks = execution is not None and execution.declares_runnable_checks()
     policy = challenge.ai_policy
     return ChallengeInfo(
         id=challenge.id,
@@ -630,6 +630,9 @@ def _assessment_detail(assessment: Assessment) -> AssessmentDetail:
         status=assessment.status,
         verdict=assessment.verdict,
         engine_version=assessment.evaluator.deterministic_engine_version,
+        provider=assessment.evaluator.provider,
+        model=assessment.evaluator.model,
+        prompt_version=assessment.evaluator.prompt_version,
         criteria=tuple(_criterion_outcome(item) for item in assessment.criteria),
         competencies=tuple(_competency_outcome(item) for item in assessment.competencies),
         findings=tuple(_finding_outcome(item) for item in assessment.findings),

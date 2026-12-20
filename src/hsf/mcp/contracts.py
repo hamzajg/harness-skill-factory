@@ -264,6 +264,9 @@ class AssessmentDetail(_Contract):
     This is the same stored record the CLI and REST surfaces return, so every
     adapter agrees on one result. It is pinned to the exact challenge and rubric
     it was scored against and carries no workspace path or artifact reference.
+    ``engine_version`` is always present; ``provider``, ``model``, and
+    ``prompt_version`` are set only when an AI evaluator contributed, so an AI
+    opinion is never presented as a deterministic fact.
     """
 
     assessment_id: str
@@ -280,6 +283,9 @@ class AssessmentDetail(_Contract):
     status: str
     verdict: str | None = None
     engine_version: str
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
     criteria: tuple[CriterionOutcome, ...] = ()
     competencies: tuple[CompetencyOutcome, ...] = ()
     findings: tuple[FindingOutcome, ...] = ()

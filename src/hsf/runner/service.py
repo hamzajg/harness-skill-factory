@@ -24,18 +24,17 @@ from __future__ import annotations
 import hashlib
 import shutil
 import tempfile
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from hsf.artifacts.snapshot import image_workspace
+from hsf.artifacts.snapshot import hash_file, image_workspace
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue
 from hsf.domain.assignment import Assignment
 from hsf.domain.models import ChecksSource
+from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence
 from hsf.runner.adapters import RunnerRegistry
 from hsf.runner.errors import ChecksNotDeclaredError, ConsentRequiredError, RunnerError
@@ -47,20 +46,8 @@ DEFAULT_TIMEOUT_SECONDS: Final = 120
 CHECKS_DIGEST_VERSION: Final = "hsf-checks-digest/1"
 
 
-def _utc_now() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def _new_evidence_id() -> str:
-    return f"ev-{uuid.uuid4().hex}"
-
-
-def _hash_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+    return new_id("ev")
 
 
 @dataclass(frozen=True)
@@ -141,7 +128,7 @@ class EvaluationService:
         registry: RunnerRegistry,
         workspace_root: Path,
         *,
-        clock: Callable[[], str] = _utc_now,
+        clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_evidence_id,
     ) -> None:
         self._catalogue = catalogue
@@ -238,16 +225,20 @@ class EvaluationService:
     def _resolve(self, assignment: Assignment) -> tuple[ChallengeRecord, EvaluationTarget]:
         record = self._catalogue.get_challenge(assignment.challenge_id)
         execution = record.challenge.execution
-        if execution is None or execution.mode != "adapter" or not execution.adapter:
+        if execution is None or not execution.declares_runnable_checks():
+            # Be specific about *why* nothing can run: an adapter declared without any
+            # checks is a different authoring mistake from a missing adapter entirely.
+            if execution is not None and execution.mode == "adapter" and execution.adapter:
+                raise ChecksNotDeclaredError(
+                    f"Challenge {record.challenge.id!r} declares a runner adapter but no checks to execute."
+                )
             raise ChecksNotDeclaredError(
                 f"Challenge {record.challenge.id!r} declares no automated checks to run. "
                 "Practise it manually and review it against its rubric."
             )
-        if not execution.checks:
-            raise ChecksNotDeclaredError(
-                f"Challenge {record.challenge.id!r} declares a runner adapter but no checks to execute."
-            )
-        self._registry.get(execution.adapter)
+        adapter = execution.adapter
+        assert adapter is not None  # guaranteed by declares_runnable_checks
+        self._registry.get(adapter)
 
         checks_source: ChecksSource = execution.checks_source or "canonical"
         target = EvaluationTarget(
@@ -255,7 +246,7 @@ class EvaluationService:
             challenge_id=assignment.challenge_id,
             challenge_version=assignment.challenge_version,
             content_digest=record.content_digest,
-            adapter=execution.adapter,
+            adapter=adapter,
             checks_source=checks_source,
             checks=execution.checks,
             checks_digest=_checks_digest(record, execution.checks, checks_source),
@@ -291,7 +282,7 @@ def _checks_digest(record: ChallengeRecord, checks: tuple[str, ...], checks_sour
                 relative,
                 owner=f"Challenge {record.challenge.id!r} check",
             )
-            hasher.update(f"{relative}\0{_hash_file(source)}\n".encode())
+            hasher.update(f"{relative}\0{hash_file(source)}\n".encode())
         else:
             hasher.update(f"{relative}\n".encode())
     return hasher.hexdigest()

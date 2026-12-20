@@ -16,7 +16,15 @@ from hsf.artifacts.errors import (
     UnsafeArtifactPathError,
 )
 from hsf.artifacts.manifest import CONTENT_DIRNAME, MANIFEST_FILENAME, StoredManifest, read_manifest
-from hsf.artifacts.snapshot import WorkspaceImage, WorkspaceScan, image_workspace, scan_workspace, verify_image
+from hsf.artifacts.snapshot import (
+    WorkspaceImage,
+    WorkspaceScan,
+    hash_file,
+    image_workspace,
+    safe_relative,
+    scan_workspace,
+    verify_image,
+)
 from hsf.artifacts.store import ArtifactStore, FileSystemArtifactStore, submission_reference
 
 __all__ = [
@@ -33,8 +41,10 @@ __all__ = [
     "UnsafeArtifactPathError",
     "WorkspaceImage",
     "WorkspaceScan",
+    "hash_file",
     "image_workspace",
     "read_manifest",
+    "safe_relative",
     "scan_workspace",
     "submission_reference",
     "verify_image",

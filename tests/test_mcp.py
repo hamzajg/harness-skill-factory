@@ -38,8 +38,9 @@ from typer.testing import CliRunner
 from hsf import resources
 from hsf.cli.app import app
 from hsf.config.settings import load_settings
+from hsf.domain.assessment import Assessment, AssessmentEvaluator
 from hsf.mcp.contracts import ConsentScope
-from hsf.mcp.server import _OUTPUT_LIMIT, build_server
+from hsf.mcp.server import _OUTPUT_LIMIT, _assessment_detail, build_server
 from hsf.runtime import Runtime
 from tests import support
 
@@ -536,6 +537,42 @@ def test_recorded_assessment_is_readable_through_mcp() -> None:
     assert {item["criterion_id"] for item in detail["criteria"]} == {
         item["criterion_id"] for item in recorded["criteria"]
     }
+
+
+def test_assessment_detail_surfaces_ai_evaluator_provenance() -> None:
+    """An AI-produced assessment stays distinguishable from a deterministic one (F-04)."""
+    assessment = Assessment(
+        id="asm-provenance",
+        submission_id="sub-1",
+        assignment_id="asg-1",
+        challenge_id=SECOND,
+        challenge_version="1.0.0",
+        content_digest="content-digest",
+        manifest_digest="manifest-digest",
+        rubric_id="rubric",
+        rubric_version="1.0.0",
+        rubric_digest="rubric-digest",
+        assessed_at="2026-01-01T00:00:00+00:00",
+        status="complete",
+        verdict="meets_expectations",
+        evaluator=AssessmentEvaluator(
+            deterministic_engine_version="engine-1",
+            provider="host-agent",
+            model="host-model",
+            prompt_version="host/1",
+        ),
+        criteria=(),
+        competencies=(),
+        findings=(),
+        limitations=(),
+    )
+
+    detail = _assessment_detail(assessment)
+
+    assert detail.engine_version == "engine-1"
+    assert detail.provider == "host-agent"
+    assert detail.model == "host-model"
+    assert detail.prompt_version == "host/1"
 
 
 # -- Continuation -----------------------------------------------------------

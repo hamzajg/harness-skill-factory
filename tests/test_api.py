@@ -34,6 +34,7 @@ from hsf.api.app import create_app
 from hsf.api.binding import DEFAULT_SERVE_HOST, DEFAULT_SERVE_PORT, is_loopback_host
 from hsf.cli.app import app
 from hsf.config.settings import load_settings
+from hsf.domain.assessment import Assessment, AssessmentEvaluator
 from hsf.runtime import Runtime
 from tests import support
 
@@ -477,6 +478,64 @@ def test_recorded_assessment_is_readable_through_the_api() -> None:
         item["criterion_id"] for item in recorded["criteria"]
     }
     assert detail["rubric_id"] == recorded["rubric_id"]
+
+
+def _assessment_with_evaluator(evaluator: AssessmentEvaluator) -> Assessment:
+    return Assessment(
+        id="asm-provenance",
+        submission_id="sub-1",
+        assignment_id="asg-1",
+        challenge_id=FIRST,
+        challenge_version="1.0.0",
+        content_digest="content-digest",
+        manifest_digest="manifest-digest",
+        rubric_id="rubric",
+        rubric_version="1.0.0",
+        rubric_digest="rubric-digest",
+        assessed_at="2026-01-01T00:00:00+00:00",
+        status="complete",
+        verdict="meets_expectations",
+        evaluator=evaluator,
+        criteria=(),
+        competencies=(),
+        findings=(),
+        limitations=(),
+    )
+
+
+def test_assessment_detail_surfaces_ai_evaluator_provenance() -> None:
+    """An AI-produced assessment stays distinguishable from a deterministic one (F-04)."""
+    from hsf.api.app import _assessment_detail
+
+    detail = _assessment_detail(
+        _assessment_with_evaluator(
+            AssessmentEvaluator(
+                deterministic_engine_version="engine-1",
+                provider="openai-compatible",
+                model="gpt-4o-mini",
+                prompt_version="assessment/1",
+            )
+        )
+    )
+
+    assert detail.engine_version == "engine-1"
+    assert detail.provider == "openai-compatible"
+    assert detail.model == "gpt-4o-mini"
+    assert detail.prompt_version == "assessment/1"
+
+
+def test_assessment_detail_leaves_provenance_empty_for_deterministic_reviews() -> None:
+    """A deterministic review carries no provider identity (F-04)."""
+    from hsf.api.app import _assessment_detail
+
+    detail = _assessment_detail(
+        _assessment_with_evaluator(AssessmentEvaluator(deterministic_engine_version="engine-1"))
+    )
+
+    assert detail.engine_version == "engine-1"
+    assert detail.provider is None
+    assert detail.model is None
+    assert detail.prompt_version is None
 
 
 def test_unknown_assessment_lookup_is_a_structured_404() -> None:

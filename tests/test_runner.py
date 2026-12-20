@@ -18,6 +18,7 @@ from hsf import resources
 from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.catalogue.repository import ContentCatalogue
 from hsf.domain.assignment import Assignment
+from hsf.domain.models import Execution
 from hsf.runner.adapters import (
     MAX_OUTPUT_CHARS,
     PythonPytestAdapter,
@@ -237,6 +238,27 @@ def test_target_raises_for_a_manual_challenge(tmp_path: Path) -> None:
 
     with pytest.raises(ChecksNotDeclaredError):
         service.target(assignment)
+
+
+@pytest.mark.parametrize(
+    ("execution", "expected"),
+    [
+        (None, False),
+        (Execution(), False),
+        (Execution(mode="manual"), False),
+        (Execution(mode="adapter"), False),
+        (Execution(mode="adapter", adapter="python-pytest"), False),
+        (Execution(mode="adapter", checks=("tests/test_solution.py",)), False),
+        (Execution(mode="manual", adapter="python-pytest", checks=("tests/test_solution.py",)), False),
+        (Execution(mode="adapter", adapter="python-pytest", checks=("tests/test_solution.py",)), True),
+    ],
+)
+def test_runnable_requires_adapter_mode_named_adapter_and_checks(
+    execution: Execution | None,
+    expected: bool,
+) -> None:
+    """The one predicate the runner, practice, and MCP surfaces share."""
+    assert (execution is not None and execution.declares_runnable_checks()) is expected
 
 
 def test_canonical_checks_fail_for_an_incomplete_solution(tmp_path: Path) -> None:

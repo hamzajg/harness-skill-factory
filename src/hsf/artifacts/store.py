@@ -13,17 +13,16 @@ import os
 import shutil
 import uuid
 from collections.abc import Iterable
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Final, Protocol
 
 from hsf.artifacts.errors import (
     ArtifactExistsError,
     ArtifactIntegrityError,
     ArtifactMissingError,
-    UnsafeArtifactPathError,
 )
 from hsf.artifacts.manifest import CONTENT_DIRNAME, StoredManifest, read_manifest
-from hsf.artifacts.snapshot import WorkspaceImage, verify_image
+from hsf.artifacts.snapshot import WorkspaceImage, safe_relative, verify_image
 from hsf.domain.submission import SubmissionFile
 
 #: Directory (under the store root) holding published submission artifacts.
@@ -130,8 +129,9 @@ class FileSystemArtifactStore:
         content_dir = source_root / CONTENT_DIRNAME
         target_dir.mkdir(parents=True, exist_ok=True)
         for item in manifest.files:
-            source = content_dir / _safe_relative(item.path)
-            destination = target_dir / _safe_relative(item.path)
+            relative = safe_relative(item.path)
+            source = content_dir / relative
+            destination = target_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
         return manifest.files
@@ -173,17 +173,7 @@ class FileSystemArtifactStore:
         return target
 
     def _locate(self, reference: str) -> Path:
-        declared = PurePosixPath(reference)
-        if declared.is_absolute() or not declared.parts or ".." in declared.parts:
-            raise UnsafeArtifactPathError(f"Artifact reference {reference!r} is not a safe relative path.")
-        return self._root.joinpath(*declared.parts)
-
-
-def _safe_relative(relative: str) -> PurePosixPath:
-    declared = PurePosixPath(relative)
-    if declared.is_absolute() or not declared.parts or ".." in declared.parts:
-        raise UnsafeArtifactPathError(f"Refusing unsafe artifact path {relative!r}.")
-    return declared
+        return self._root.joinpath(*safe_relative(reference).parts)
 
 
 __all__ = [

@@ -121,6 +121,16 @@ class Execution(_ContentModel):
     timeout_seconds: int | None = None
     requires_consent: bool | None = None
 
+    def declares_runnable_checks(self) -> bool:
+        """Whether this challenge can actually run automated checks.
+
+        Runnable requires the ``adapter`` execution mode, an allow-listed adapter,
+        and at least one declared check. Evaluation, practice, and the MCP surface
+        all consult this single predicate, so they cannot disagree about whether a
+        challenge is runnable.
+        """
+        return self.mode == "adapter" and bool(self.adapter) and bool(self.checks)
+
 
 class AssessmentPolicy(_ContentModel):
     """The rubric and pass policy for a challenge."""

@@ -23,10 +23,8 @@ never rewrites an earlier one.
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -53,18 +51,15 @@ from hsf.domain.assessment import (
     ScoreSummary,
 )
 from hsf.domain.models import Challenge, Rubric, RubricCriterion
+from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence, Submission
 
 #: Prefix used when an evidence reference names a recorded check-evidence row.
-_EVIDENCE_REF_PREFIX = "command:"
-
-
-def _utc_now() -> str:
-    return datetime.now(UTC).isoformat()
+EVIDENCE_REF_PREFIX = "command:"
 
 
 def _new_assessment_id() -> str:
-    return f"asm-{uuid.uuid4().hex}"
+    return new_id("asm")
 
 
 class CriterionJudgement(BaseModel):
@@ -105,7 +100,7 @@ class AssessmentService:
         assessments: AssessmentRepository,
         *,
         engine_version: str = __version__,
-        clock: Callable[[], str] = _utc_now,
+        clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_assessment_id,
     ) -> None:
         self._catalogue = catalogue
@@ -297,7 +292,7 @@ class AssessmentService:
                     id=f"finding-{position:03d}",
                     severity=_evidence_severity(item),
                     observation=_evidence_observation(item),
-                    evidence_refs=(f"{_EVIDENCE_REF_PREFIX}{item.id}",),
+                    evidence_refs=(f"{EVIDENCE_REF_PREFIX}{item.id}",),
                 )
             )
         return tuple(findings)
@@ -322,7 +317,7 @@ class AssessmentService:
                 )
             by_id[supplied.criterion_id] = supplied
 
-        authoritative_ids = {f"{_EVIDENCE_REF_PREFIX}{item.id}" for item in bound if item.authoritative}
+        authoritative_ids = {f"{EVIDENCE_REF_PREFIX}{item.id}" for item in bound if item.authoritative}
 
         results: list[CriterionResult] = []
         for criterion in rubric.criteria:
@@ -531,4 +526,4 @@ def _limitations(
     return tuple(limitations)
 
 
-__all__ = ["AssessmentReport", "AssessmentService", "CriterionJudgement"]
+__all__ = ["EVIDENCE_REF_PREFIX", "AssessmentReport", "AssessmentService", "CriterionJudgement"]

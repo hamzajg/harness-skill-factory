@@ -68,6 +68,9 @@ Tools:
 | `hsf_run_checks` | records evidence | Requires `confirm=true`; runs the declared checks. |
 | `hsf_submit` | captures a snapshot | Requires `confirm=true`; appends an immutable attempt. |
 | `hsf_get_assessment_context` | no | Existing submissions and check evidence only; no verdict. |
+| `hsf_get_assessment` | no | One stored, evidence-linked assessment by id. |
+| `hsf_get_assessment_package` | no | Bounded, read-only package to assess the submission in the host itself. |
+| `hsf_record_assessment` | records an assessment | Requires `confirm=true`; validates and appends a host-produced draft. |
 | `hsf_continue` | records a decision | Resolves the next eligible challenge. |
 
 Resources: `hsf://skill/{skill_id}`, `hsf://challenge/{challenge_id}`, `hsf://rubric/{challenge_id}`,

@@ -9,27 +9,22 @@ access are involved.
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from hsf.application.errors import SubmissionNotFoundError
 from hsf.application.ports import AssignmentRepository, CheckEvaluator, SubmissionRepository
 from hsf.application.service import AssignmentView, ProgressionService
+from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.runner.errors import ChecksNotDeclaredError
 from hsf.runner.service import ExecutionConsent
 from hsf.submission.capture import CapturePlan, SubmissionCapture
 
 
-def _utc_now() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def _new_submission_id() -> str:
-    return f"sub-{uuid.uuid4().hex}"
+    return new_id("sub")
 
 
 @dataclass(frozen=True)
@@ -88,7 +83,7 @@ class PracticeService:
         submissions: SubmissionRepository,
         assignments: AssignmentRepository,
         *,
-        clock: Callable[[], str] = _utc_now,
+        clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_submission_id,
     ) -> None:
         self._progression = progression

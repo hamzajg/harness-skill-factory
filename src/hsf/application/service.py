@@ -12,10 +12,8 @@ state always produce the same outcome.
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from hsf.application.errors import (
@@ -29,6 +27,7 @@ from hsf.application.ports import AssignmentRepository, Catalogue, PathRepositor
 from hsf.catalogue.repository import SkillRecord
 from hsf.domain.assignment import Assignment, DecisionAction, ProgressionDecision
 from hsf.domain.models import Challenge, PracticeMode, Skill
+from hsf.domain.primitives import new_id, utc_now
 from hsf.engine.progression import (
     ChallengeProgress,
     active_assignment,
@@ -40,12 +39,8 @@ from hsf.engine.progression import (
 DEFAULT_PROFILE_ID = "local"
 
 
-def _utc_now() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def _new_assignment_id() -> str:
-    return f"asg-{uuid.uuid4().hex}"
+    return new_id("asg")
 
 
 @dataclass(frozen=True)
@@ -90,7 +85,7 @@ class ProgressionService:
         workspace_root: Path,
         *,
         profile_id: str = DEFAULT_PROFILE_ID,
-        clock: Callable[[], str] = _utc_now,
+        clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_assignment_id,
     ) -> None:
         self._catalogue = catalogue

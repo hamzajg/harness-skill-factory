@@ -140,16 +140,16 @@ def image_workspace(
 
     files: list[SubmissionFile] = []
     for relative in scan.included:
-        safe_relative = _safe_relative(relative)
-        source = workspace / safe_relative
-        destination = content_dir / safe_relative
+        relative_path = safe_relative(relative)
+        source = workspace / relative_path
+        destination = content_dir / relative_path
         destination.parent.mkdir(parents=True, exist_ok=True)
         _copy_verified(source, destination)
         files.append(
             SubmissionFile(
-                path=safe_relative.as_posix(),
+                path=relative_path.as_posix(),
                 size_bytes=destination.stat().st_size,
-                sha256=_hash_file(destination),
+                sha256=hash_file(destination),
             )
         )
 
@@ -171,12 +171,12 @@ def verify_image(root: Path, manifest: StoredManifest) -> None:
     """
     content_dir = root / CONTENT_DIRNAME
     for item in manifest.files:
-        path = content_dir / _safe_relative(item.path)
+        path = content_dir / safe_relative(item.path)
         if not path.is_file():
             raise ArtifactIntegrityError(f"Artifact is missing captured file {item.path!r}.")
         if path.stat().st_size != item.size_bytes:
             raise ArtifactIntegrityError(f"Artifact file {item.path!r} does not match its recorded size.")
-        if _hash_file(path) != item.sha256:
+        if hash_file(path) != item.sha256:
             raise ArtifactIntegrityError(f"Artifact file {item.path!r} does not match its recorded content hash.")
     if compute_manifest_digest(manifest.files) != manifest.manifest_digest:
         raise ArtifactIntegrityError("Artifact manifest digest does not match its recorded file set.")
@@ -189,22 +189,24 @@ def _is_excluded_file(name: str, extra_exclusions: Sequence[str]) -> bool:
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
 
 
-def _safe_relative(relative: str) -> PurePosixPath:
+def safe_relative(relative: str) -> PurePosixPath:
+    """Return ``relative`` as a confined relative path, or raise if it escapes."""
     declared = PurePosixPath(relative)
     if declared.is_absolute() or not declared.parts or ".." in declared.parts:
-        raise UnsafeArtifactPathError(f"Refusing unsafe workspace path {relative!r}.")
+        raise UnsafeArtifactPathError(f"Refusing unsafe relative path {relative!r}.")
     return declared
 
 
 def _copy_verified(source: Path, destination: Path) -> None:
     expected_size = source.stat().st_size
-    expected_sha = _hash_file(source)
+    expected_sha = hash_file(source)
     shutil.copyfile(source, destination)
-    if destination.stat().st_size != expected_size or _hash_file(destination) != expected_sha:
+    if destination.stat().st_size != expected_size or hash_file(destination) != expected_sha:
         raise ArtifactIntegrityError(f"Copied file {destination.name!r} does not match its source.")
 
 
-def _hash_file(path: Path) -> str:
+def hash_file(path: Path) -> str:
+    """Return the SHA-256 hex digest of ``path``, read in bounded chunks."""
     hasher = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(65536), b""):
@@ -218,7 +220,9 @@ __all__ = [
     "EXCLUDED_FILE_PATTERNS",
     "WorkspaceImage",
     "WorkspaceScan",
+    "hash_file",
     "image_workspace",
+    "safe_relative",
     "scan_workspace",
     "verify_image",
 ]

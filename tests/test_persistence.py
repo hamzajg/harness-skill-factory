@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import closing
 from pathlib import Path
 
-from hsf.persistence.database import Database, load_migrations
+from hsf.persistence.database import BUSY_TIMEOUT_MS, Database, load_migrations
 
 
 def test_load_migrations_discovers_versioned_sql_in_order() -> None:
@@ -49,6 +49,17 @@ def test_applied_migrations_are_usable_tables(tmp_path: Path) -> None:
         row = connection.execute("SELECT value FROM local_state WHERE key = ?", ("k",)).fetchone()
 
     assert row["value"] == "v"
+
+
+def test_connect_waits_for_locks_and_enables_wal(tmp_path: Path) -> None:
+    database = Database(tmp_path / "hsf.db")
+
+    with closing(database.connect()) as connection:
+        busy_timeout = connection.execute("PRAGMA busy_timeout").fetchone()[0]
+        journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+
+    assert busy_timeout == BUSY_TIMEOUT_MS
+    assert journal_mode == "wal"
 
 
 def test_health_check_reports_a_missing_database_without_creating_it(tmp_path: Path) -> None:

@@ -11,7 +11,9 @@ across a boundary it must not cross:
   (:mod:`hsf.runtime`) and the persistence package itself (acceptance 3 and 8);
 * the optional MCP SDK couples only to the MCP adapter package, and importing
   the CLI never imports it, so the standalone CLI has no startup coupling to an
-  optional delivery dependency (M4.4 acceptance 9).
+  optional delivery dependency (M4.4 acceptance 9);
+* likewise, the optional web framework (``hsf[serve]``) couples only to the REST
+  adapter package, and importing the CLI never imports it (M4.5 acceptance 8).
 
 They use the standard library only, so guarding the boundary adds no dependency.
 """
@@ -133,6 +135,33 @@ def test_importing_the_cli_does_not_import_the_mcp_sdk() -> None:
     """
     outcome = subprocess.run(
         [sys.executable, "-c", "import hsf.cli.app, sys; print('mcp' in sys.modules)"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert outcome.stdout.strip() == "False"
+
+
+def test_only_the_rest_adapter_imports_the_web_framework() -> None:
+    """The optional FastAPI web framework couples to the REST adapter and nowhere else."""
+    offenders = [
+        module.name
+        for module in _shipped_modules()
+        if not module.name.startswith("hsf.api")
+        and any(_infrastructure_root(imported) == "fastapi" for imported in module.imports)
+    ]
+    assert not offenders, "Only hsf.api may import the web framework: " + "; ".join(offenders)
+
+
+def test_importing_the_cli_does_not_import_the_web_framework() -> None:
+    """M4.5 acceptance 8: ordinary CLI startup is free of the optional web stack.
+
+    ``hsf serve`` imports FastAPI/uvicorn lazily, so importing the CLI (and thus
+    every other command) must not pull them in. A fresh interpreter isolates the
+    startup path from this test module's own imports.
+    """
+    outcome = subprocess.run(
+        [sys.executable, "-c", "import hsf.cli.app, sys; print('fastapi' in sys.modules)"],
         capture_output=True,
         text=True,
         check=True,

@@ -1,0 +1,379 @@
+"""Structured REST DTOs for the HSF local API (M4.5).
+
+These Pydantic models are the delivery-layer contract of every REST request and
+response. They are deliberately narrower than the domain models: they carry only
+the fields a local web client needs, and never absolute workspace paths,
+internal artifact-store references, environment values, secrets, or unbounded
+file contents. They are a contract with API clients, not a domain contract, so
+they live in the delivery layer and are not imported by :mod:`hsf.application` or
+:mod:`hsf.domain`. They are kept separate from the persistence models.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+#: A progression decision a client may record against the active assignment.
+DecisionAction = Literal["continue", "skip", "revisit", "abandon"]
+
+#: The derived progression state of one challenge (mirrors the engine's enum).
+ChallengeState = Literal[
+    "not_started",
+    "active",
+    "continued",
+    "skipped",
+    "revisit",
+    "abandoned",
+    "completed",
+]
+
+
+class _Dto(BaseModel):
+    """Base for REST DTOs: immutable, closed to unknown fields, and stable."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+# -- Health ----------------------------------------------------------------
+
+
+class HealthResponse(_Dto):
+    """Liveness and readiness of the local service."""
+
+    status: Literal["ok"]
+    version: str
+    database_ok: bool
+
+
+# -- Catalogue -------------------------------------------------------------
+
+
+class SkillSummary(_Dto):
+    """One catalogue skill, without its local directory."""
+
+    id: str
+    title: str
+    version: str
+    domain: str
+    challenge_count: int
+    practice_modes: tuple[str, ...] = ()
+
+
+class SkillList(_Dto):
+    """Every skill in the validated catalogue."""
+
+    items: tuple[SkillSummary, ...]
+    total: int
+
+
+class CompetencySummary(_Dto):
+    """A competency a skill develops."""
+
+    id: str
+    title: str
+    dimensions: tuple[str, ...] = ()
+
+
+class ChallengeSummary(_Dto):
+    """A challenge as it appears in its skill's ordered path."""
+
+    id: str
+    title: str
+    sequence: int
+    difficulty: str
+    estimated_minutes: int
+
+
+class SkillDetail(_Dto):
+    """One skill's metadata and its ordered challenges, without local paths."""
+
+    id: str
+    title: str
+    version: str
+    domain: str
+    description: str
+    target_audience: str | None = None
+    learning_outcomes: tuple[str, ...] = ()
+    competencies: tuple[CompetencySummary, ...] = ()
+    practice_modes: tuple[str, ...] = ()
+    progression_strategy: str
+    challenges: tuple[ChallengeSummary, ...] = ()
+
+
+# -- Path selection and progress ------------------------------------------
+
+
+class PathResponse(_Dto):
+    """The skill path the learner has selected."""
+
+    skill: SkillSummary
+
+
+class ProgressEntry(_Dto):
+    """The derived state of one challenge in the selected path."""
+
+    challenge_id: str
+    title: str
+    sequence: int
+    state: ChallengeState
+    assignment_id: str | None = None
+
+
+class ProgressResponse(_Dto):
+    """Per-challenge progress for the selected path and its active assignment."""
+
+    skill_id: str
+    title: str
+    active_assignment_id: str | None = None
+    challenges: tuple[ProgressEntry, ...] = ()
+
+
+# -- Assignments -----------------------------------------------------------
+
+
+class ConsentScope(_Dto):
+    """The exact resolved scope an execution confirmation must echo.
+
+    These values identify one specific check run: the challenge, its version, its
+    content digest, the runner adapter, and the digest of the resolved check
+    definition. A client echoes them back to confirm; the server re-derives its
+    own consent value, so these fields never authorize execution by themselves.
+    """
+
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    adapter: str
+    checks_digest: str
+    checks_source: str
+
+
+class DecisionSummary(_Dto):
+    """A recorded progression decision on an assignment."""
+
+    action: str
+    timestamp: str
+    reason: str | None = None
+
+
+class AssignmentResponse(_Dto):
+    """One assignment's state, without any local filesystem path."""
+
+    assignment_id: str
+    skill_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    practice_mode: str
+    status: str
+    created_at: str
+    updated_at: str | None = None
+    active_submission_id: str | None = None
+    submission_count: int
+    decisions: tuple[DecisionSummary, ...] = ()
+    consent: ConsentScope | None = None
+
+
+# -- Checks ----------------------------------------------------------------
+
+
+class CheckRunRequest(_Dto):
+    """A request to run the active assignment's declared checks."""
+
+    confirm: bool = False
+    expected_consent: ConsentScope | None = None
+
+
+class CheckOutcome(_Dto):
+    """One recorded check result, with bounded output text."""
+
+    adapter: str
+    authoritative: bool
+    status: str
+    exit_code: int | None = None
+    duration_seconds: float
+    checks_source: str
+    stdout: str = ""
+    stderr: str = ""
+    output_truncated: bool = False
+
+
+class CheckRunResponse(_Dto):
+    """The result of a check-run request, whether or not it executed."""
+
+    assignment_id: str
+    challenge_id: str
+    ran: bool
+    consent_required: bool
+    message: str
+    consent: ConsentScope | None = None
+    checks: tuple[CheckOutcome, ...] = ()
+
+
+# -- Submissions -----------------------------------------------------------
+
+
+class SubmissionRequest(_Dto):
+    """A request to capture the active workspace as an immutable submission."""
+
+    confirm: bool = False
+    expected_content_digest: str | None = None
+
+
+class SubmissionSummary(_Dto):
+    """An immutable submission snapshot, summarized."""
+
+    submission_id: str
+    attempt_number: int
+    submitted_at: str
+    file_count: int
+    manifest_digest: str | None = None
+    recoverable: bool
+    linked_evidence_count: int
+
+
+class SubmissionResponse(_Dto):
+    """The result of a submission request, whether or not it captured."""
+
+    captured: bool
+    message: str
+    assignment_id: str | None = None
+    challenge_id: str | None = None
+    submission: SubmissionSummary | None = None
+
+
+class SubmissionFile(_Dto):
+    """One captured file, identified by its workspace-relative path."""
+
+    path: str
+    size_bytes: int
+    sha256: str
+
+
+class SubmissionDetail(_Dto):
+    """One immutable submission snapshot, without internal artifact references."""
+
+    submission_id: str
+    assignment_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    attempt_number: int
+    submitted_at: str
+    file_count: int
+    files: tuple[SubmissionFile, ...] = ()
+    manifest_digest: str | None = None
+    recoverable: bool
+    linked_evidence_count: int
+    exclusions: tuple[str, ...] = ()
+
+
+# -- Assessment context ----------------------------------------------------
+
+
+class EvidenceSummary(_Dto):
+    """One recorded check-evidence record, with bounded output text."""
+
+    evidence_id: str
+    adapter: str
+    checks_source: str
+    authoritative: bool
+    status: str
+    exit_code: int | None = None
+    duration_seconds: float
+    recorded_at: str
+    workspace_digest: str | None = None
+    stdout: str = ""
+    stderr: str = ""
+    output_truncated: bool = False
+
+
+class AssessmentResponse(_Dto):
+    """Existing learner evidence and submission status for one assignment.
+
+    This is a read-only aggregation of what has already been recorded. It carries
+    no verdict, score, or assessment result: HSF exposes deterministic evidence
+    only, and any assessment is derived elsewhere from it.
+    """
+
+    assignment_id: str
+    challenge_id: str
+    challenge_version: str
+    content_digest: str
+    status: str
+    submission_id: str
+    submissions: tuple[SubmissionSummary, ...] = ()
+    evidence: tuple[EvidenceSummary, ...] = ()
+    note: str
+
+
+# -- Decisions -------------------------------------------------------------
+
+
+class DecisionRequest(_Dto):
+    """A progression decision to record against the active assignment."""
+
+    action: DecisionAction
+    reason: str | None = None
+
+
+class DecisionResponse(_Dto):
+    """The outcome of recording a progression decision."""
+
+    action: str
+    resolved_assignment_id: str
+    resolved_challenge_id: str
+    next_assignment_id: str | None = None
+    next_challenge_id: str | None = None
+    path_complete: bool
+
+
+# -- Errors ----------------------------------------------------------------
+
+
+class ErrorDetail(_Dto):
+    """A machine-readable error code and a human-readable message."""
+
+    code: str
+    message: str
+
+
+class ErrorResponse(_Dto):
+    """The consistent error envelope for every failed request."""
+
+    error: ErrorDetail
+    correlation_id: str
+
+
+__all__ = [
+    "AssessmentResponse",
+    "AssignmentResponse",
+    "ChallengeState",
+    "ChallengeSummary",
+    "CheckOutcome",
+    "CheckRunRequest",
+    "CheckRunResponse",
+    "CompetencySummary",
+    "ConsentScope",
+    "DecisionAction",
+    "DecisionRequest",
+    "DecisionResponse",
+    "DecisionSummary",
+    "ErrorDetail",
+    "ErrorResponse",
+    "EvidenceSummary",
+    "HealthResponse",
+    "PathResponse",
+    "ProgressEntry",
+    "ProgressResponse",
+    "SkillDetail",
+    "SkillList",
+    "SkillSummary",
+    "SubmissionDetail",
+    "SubmissionFile",
+    "SubmissionRequest",
+    "SubmissionResponse",
+    "SubmissionSummary",
+]

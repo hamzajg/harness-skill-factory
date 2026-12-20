@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hsf.application.errors import SubmissionNotFoundError
 from hsf.application.ports import AssignmentRepository, CheckEvaluator, SubmissionRepository
 from hsf.application.service import AssignmentView, ProgressionService
 from hsf.domain.submission import CheckEvidence, Submission
@@ -169,13 +170,31 @@ class PracticeService:
         assessment context) can do so without duplicating repository queries or
         deriving new findings in the delivery layer.
         """
-        view = self._progression.active()
-        assignment_id = view.assignment.id
+        return self.record_for(self._progression.active().assignment.id)
+
+    def record_for(self, assignment_id: str) -> PracticeRecord:
+        """Return one assignment's existing submissions and check evidence.
+
+        Read-only and assignment-addressed, so a surface that must report a
+        specific recorded assignment (for example the local REST service's
+        assessment endpoint) does not have to resolve it as the active one.
+        """
         return PracticeRecord(
             assignment_id=assignment_id,
             submissions=self._submissions.list_for_assignment(assignment_id),
             evidence=self._submissions.list_evidence_for_assignment(assignment_id),
         )
+
+    def submission(self, submission_id: str) -> Submission:
+        """Return one recorded submission snapshot, or raise if it is unknown.
+
+        Read-only. It exposes an immutable snapshot regardless of whether its
+        assignment is still active.
+        """
+        found = self._submissions.get(submission_id)
+        if found is None:
+            raise SubmissionNotFoundError(f"Unknown submission {submission_id!r}.")
+        return found
 
     def submit(self) -> SubmissionResult:
         """Capture the active workspace as an immutable submission.

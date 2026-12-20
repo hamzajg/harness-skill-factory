@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from hsf.application.errors import (
+    AssignmentNotFoundError,
     NoActiveAssignmentError,
     NoEligibleChallengeError,
     NoSelectedPathError,
@@ -172,6 +173,19 @@ class ProgressionService:
         if active is None:
             raise NoActiveAssignmentError("No active assignment. Start one with 'hsf challenge next'.")
         return self._view(active)
+
+    def assignment(self, assignment_id: str) -> AssignmentView:
+        """Return one recorded assignment and the challenge it pinned, or raise if unknown.
+
+        Read-only. It reports an assignment's own state regardless of whether it is
+        still active, so a surface that must address a specific recorded
+        assignment (for example the local REST service) does not have to scan the
+        learner's whole history.
+        """
+        found = self._assignments.get(assignment_id)
+        if found is None:
+            raise AssignmentNotFoundError(f"Unknown assignment {assignment_id!r}.")
+        return self._view(found)
 
     # -- Progression decisions --------------------------------------------
 

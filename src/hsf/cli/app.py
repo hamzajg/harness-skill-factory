@@ -5,8 +5,9 @@ M2 adds path selection, the challenge engine, and progression decisions.
 M3 adds workspace provisioning and the local HTML challenge page.
 M4 adds deterministic check execution (``hsf test``) and immutable submission
 capture (``hsf submit``). M4.4 adds the MCP adapter (``hsf mcp serve``) for
-MCP-compatible AI coding hosts. Assessment and AI commands arrive with the
-milestones that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
+MCP-compatible AI coding hosts. M4.5 adds the local REST service (``hsf serve``)
+for local web clients. Assessment and AI commands arrive with the milestones
+that own them (see ``ROADMAP.md`` and ``implementation/prompts/``).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from hsf.cli.console import (
 )
 from hsf.cli.mcp import mcp_app
 from hsf.cli.path import path_app
+from hsf.cli.serve import serve
 from hsf.cli.session import open_practice_service, open_service, open_workspace_service
 from hsf.cli.skills import skills_app
 from hsf.cli.storage import storage_app
@@ -57,6 +59,7 @@ app.add_typer(path_app, name="path")
 app.add_typer(challenge_app, name="challenge")
 app.add_typer(storage_app, name="storage")
 app.add_typer(mcp_app, name="mcp")
+app.command("serve")(serve)
 
 
 def main() -> None:

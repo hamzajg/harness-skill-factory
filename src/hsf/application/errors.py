@@ -19,6 +19,14 @@ class NoActiveAssignmentError(AssignmentError):
     """Raised when a command needs an active assignment but none exists."""
 
 
+class AssignmentNotFoundError(AssignmentError):
+    """Raised when a lookup names an assignment that has never been recorded."""
+
+
+class SubmissionNotFoundError(AssignmentError):
+    """Raised when a lookup names a submission that has never been recorded."""
+
+
 class NoEligibleChallengeError(AssignmentError):
     """Raised when no challenge in the selected path is currently eligible."""
 
@@ -29,8 +37,10 @@ class PracticeModeNotAllowedError(AssignmentError):
 
 __all__ = [
     "AssignmentError",
+    "AssignmentNotFoundError",
     "NoActiveAssignmentError",
     "NoEligibleChallengeError",
     "NoSelectedPathError",
     "PracticeModeNotAllowedError",
+    "SubmissionNotFoundError",
 ]

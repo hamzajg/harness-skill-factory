@@ -82,3 +82,67 @@ def test_health_check_reports_an_initialised_database(tmp_path: Path) -> None:
     assert health.ok
     assert health.applied_versions == expected
     assert health.path == database.path
+
+
+def test_upgrade_from_0003_preserves_legacy_rows_through_0005(tmp_path: Path) -> None:
+    database = Database(tmp_path / "hsf.db")
+    migrations = [item for item in load_migrations() if item.version <= "0003"]
+    assert [item.version for item in migrations] == ["0001", "0002", "0003"]
+
+    with closing(database.connect()) as connection:
+        database._ensure_bookkeeping(connection)
+        for migration in migrations:
+            connection.executescript(migration.path.read_text(encoding="utf-8"))
+            connection.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (migration.version, "2026-01-01T00:00:00+00:00"),
+            )
+        connection.execute(
+            "INSERT INTO assignments "
+            "(id, profile_id, skill_id, challenge_id, challenge_version, content_digest, "
+            " practice_mode, status, created_at, workspace) "
+            "VALUES ('asg-1', 'local', 'demo/skill', 'c1', '1.0.0', 'aaa', 'pure-craft', 'submitted', "
+            " '2026-01-01T00:00:00+00:00', '/tmp/ws')"
+        )
+        connection.execute(
+            "INSERT INTO submissions "
+            "(id, assignment_id, attempt_number, challenge_id, challenge_version, content_digest, submitted_at) "
+            "VALUES ('sub-1', 'asg-1', 1, 'c1', '1.0.0', 'aaa', '2026-01-01T00:01:00+00:00')"
+        )
+        connection.execute(
+            "INSERT INTO submission_files (submission_id, path, size_bytes, sha256) "
+            "VALUES ('sub-1', 'solution.py', 6, 'bbb')"
+        )
+        connection.execute(
+            "INSERT INTO check_evidence "
+            "(id, assignment_id, challenge_id, challenge_version, content_digest, adapter, command, checks_source, "
+            " authoritative, status, exit_code, duration_seconds, stdout, stderr, recorded_at) "
+            "VALUES ('ev-1', 'asg-1', 'c1', '1.0.0', 'aaa', 'pytest', '[]', 'canonical', 1, 'passed', 0, 0.1, "
+            " '', '', '2026-01-01T00:00:30+00:00')"
+        )
+        connection.commit()
+
+    newly_applied = database.apply_migrations()
+    assert newly_applied == ["0004", "0005"]
+    assert database.apply_migrations() == []
+
+    with closing(database.connect()) as connection:
+        sub = connection.execute(
+            "SELECT id, recoverable, manifest_digest, artifact_reference FROM submissions WHERE id = 'sub-1'"
+        ).fetchone()
+        ev = connection.execute("SELECT id, workspace_digest FROM check_evidence WHERE id = 'ev-1'").fetchone()
+        file_row = connection.execute("SELECT path FROM submission_files WHERE submission_id = 'sub-1'").fetchone()
+        tables = {
+            str(row["name"])
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+
+    assert sub is not None
+    assert int(sub["recoverable"]) == 0
+    assert sub["manifest_digest"] is None
+    assert sub["artifact_reference"] is None
+    assert ev is not None
+    assert ev["workspace_digest"] is None
+    assert file_row is not None
+    assert str(file_row["path"]) == "solution.py"
+    assert "assessments" in tables

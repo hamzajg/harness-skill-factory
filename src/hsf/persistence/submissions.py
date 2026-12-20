@@ -11,6 +11,7 @@ import json
 import sqlite3
 from contextlib import closing
 
+from hsf.application.errors import AssignmentNotFoundError
 from hsf.domain.submission import CheckEvidence, Submission, SubmissionFile
 from hsf.persistence.database import Database
 
@@ -189,10 +190,12 @@ class SqliteSubmissionRecorder:
     def record(self, submission: Submission, *, updated_at: str) -> None:
         with self._database.transaction() as connection:
             _insert_submission(connection, submission)
-            connection.execute(
+            cursor = connection.execute(
                 _MARK_ASSIGNMENT_SUBMITTED,
                 (submission.id, "submitted", updated_at, submission.assignment_id),
             )
+            if cursor.rowcount != 1:
+                raise AssignmentNotFoundError(f"Unknown assignment {submission.assignment_id!r}.")
 
 
 def _evidence_values(evidence: CheckEvidence) -> tuple[object, ...]:

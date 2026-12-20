@@ -836,6 +836,24 @@ def test_assessment_package_translates_artifact_integrity_error() -> None:
     assert "tampered" not in message
 
 
+def test_submit_before_workspace_prepared_returns_bounded_error(tmp_path: Path) -> None:
+    runtime = _runtime()
+
+    async def script(client: Client) -> Any:
+        await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
+        await client.call_tool("hsf_start_challenge", {})
+        await client.call_tool("hsf_continue", {})
+        return await client.call_tool("hsf_submit", {"confirm": True})
+
+    result = _session(runtime, script)
+
+    assert result.is_error is True
+    message = result.content[0].text
+    assert "hsf_start_challenge" in message
+    assert str(tmp_path) not in message
+    assert str(Path.home()) not in message
+
+
 # -- Continuation -----------------------------------------------------------
 
 

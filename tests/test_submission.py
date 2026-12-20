@@ -458,3 +458,48 @@ def test_recorder_rolls_back_the_submission_when_the_assignment_update_fails(tmp
     refreshed = SqliteAssignmentRepository(database).get(assignment.id)
     assert refreshed is not None
     assert refreshed.active_submission_id is None
+
+
+def test_recorder_rolls_back_when_assignment_row_is_missing(tmp_path: Path) -> None:
+    from hsf.application.errors import AssignmentNotFoundError
+
+    database, recorder, repository, assignment = _recorder(tmp_path)
+    submission = _capture(tmp_path, "sub-1", 1).model_copy(
+        update={"assignment_id": "asg-missing", "files": (), "exclusions": (), "check_evidence_ids": ()}
+    )
+    with closing(database.connect()) as connection:
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute("DROP TABLE submission_files")
+        connection.execute("DROP TABLE submission_exclusions")
+        connection.execute("DROP TABLE submission_evidence")
+        connection.execute("DROP TABLE submissions")
+        connection.execute(
+            "CREATE TABLE submissions ("
+            "id TEXT PRIMARY KEY, assignment_id TEXT NOT NULL, attempt_number INTEGER NOT NULL, "
+            "challenge_id TEXT NOT NULL, challenge_version TEXT NOT NULL, content_digest TEXT NOT NULL, "
+            "submitted_at TEXT NOT NULL, manifest_digest TEXT, artifact_reference TEXT, "
+            "recoverable INTEGER NOT NULL DEFAULT 0)"
+        )
+        connection.execute(
+            "CREATE TABLE submission_files ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, submission_id TEXT NOT NULL, "
+            "path TEXT NOT NULL, size_bytes INTEGER NOT NULL, sha256 TEXT NOT NULL)"
+        )
+        connection.execute(
+            "CREATE TABLE submission_exclusions ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, submission_id TEXT NOT NULL, path TEXT NOT NULL)"
+        )
+        connection.execute(
+            "CREATE TABLE submission_evidence ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, submission_id TEXT NOT NULL, evidence_id TEXT NOT NULL)"
+        )
+        connection.commit()
+
+    with pytest.raises(AssignmentNotFoundError, match="asg-missing"):
+        recorder.record(submission, updated_at=SUBMITTED_AT)
+
+    assert repository.get(submission.id) is None
+    assert repository.list_all() == ()
+    refreshed = SqliteAssignmentRepository(database).get(assignment.id)
+    assert refreshed is not None
+    assert refreshed.active_submission_id is None

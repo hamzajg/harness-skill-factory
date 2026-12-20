@@ -839,6 +839,10 @@ def _translated(error_type: type[Exception]) -> Iterator[None]:
         yield
     except error_type:
         raise
+    except NotADirectoryError as exc:
+        raise error_type(
+            "The active assignment's workspace is not prepared yet. Call hsf_start_challenge to prepare it."
+        ) from exc
     except (
         CatalogueError,
         AssignmentError,

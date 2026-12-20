@@ -59,4 +59,4 @@ jobs:
         # can never pass by silently skipping their imports.
         run: python -c "import mcp, fastapi, uvicorn, httpx; print('MCP SDK and REST stack importable')"
       - name: Adapter integration tests (real MCP SDK and FastAPI)
-        run: pytest tests/test_mcp.py tests/test_api.py
+        run: pytest tests/test_mcp.py tests/test_api.py tests/test_integration_regression.py

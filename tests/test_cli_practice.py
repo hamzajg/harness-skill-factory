@@ -16,8 +16,14 @@ import pytest
 from typer.testing import CliRunner
 
 from hsf import resources
+from hsf.artifacts.errors import ArtifactExistsError
+from hsf.artifacts.store import FileSystemArtifactStore
 from hsf.cli.app import app
 from hsf.cli.console import EXIT_CHECK_FAILED, EXIT_CONSENT_REQUIRED, EXIT_STATE_ERROR
+from hsf.config.settings import load_settings
+from hsf.persistence.submissions import SqliteSubmissionRecorder
+from hsf.runtime import Runtime
+from hsf.submission.capture import SubmissionCapture
 from tests import support
 
 runner = CliRunner()
@@ -237,3 +243,99 @@ def test_cli_storage_prune_removes_an_orphan_artifact() -> None:
     payload: dict[str, Any] = json.loads(result.stdout)
     assert "submissions/sub-orphan" in payload["pruned_artifacts"]
     assert not orphan.exists()
+
+
+# -- Submission persistence consistency (Prompt 01) -------------------------
+
+
+def _published_artifacts() -> tuple[str, ...]:
+    """Return the published submission references in this isolated home."""
+    return FileSystemArtifactStore(Path(os.environ["HSF_HOME"]) / "artifacts").references()
+
+
+def test_cli_submit_points_the_assignment_at_the_latest_snapshot() -> None:
+    # Acceptance 4/5: history accumulates and the assignment tracks the latest.
+    _activate_second_challenge()
+    _provisioned_workspace()
+    assert runner.invoke(app, ["submit"]).exit_code == 0
+
+    second = runner.invoke(app, ["submit", "--json"])
+
+    assert second.exit_code == 0
+    payload: dict[str, Any] = json.loads(second.stdout)
+    runtime = Runtime(load_settings())
+    assignment = runtime.progression_service().active().assignment
+    assert assignment.active_submission_id == payload["id"]
+    assert assignment.status == "submitted"
+    stored = runtime.practice_service().record().submissions
+    assert [item.attempt_number for item in stored] == [1, 2]
+
+
+def test_cli_submit_persists_nothing_when_the_atomic_write_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Acceptance 1/2: a failure in the transaction leaves no row and no artifact.
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    def _boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(SqliteSubmissionRecorder, "record", _boom)
+
+    result = runner.invoke(app, ["submit"])
+
+    assert result.exit_code != 0
+    runtime = Runtime(load_settings())
+    assert runtime.practice_service().record().submissions == ()
+    assert _published_artifacts() == ()
+
+
+def test_cli_submit_persists_nothing_when_publication_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Acceptance 2: a failure during artifact publication happens before any write.
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    def _refuse(self: FileSystemArtifactStore, reference: str, image: object) -> None:
+        raise ArtifactExistsError("publication interrupted")
+
+    monkeypatch.setattr(FileSystemArtifactStore, "publish", _refuse)
+
+    result = runner.invoke(app, ["submit"])
+
+    assert result.exit_code != 0
+    runtime = Runtime(load_settings())
+    assert runtime.practice_service().record().submissions == ()
+    assert _published_artifacts() == ()
+
+
+def test_a_crash_between_publication_and_commit_is_recovered_by_prune(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Acceptance 2/3: an interrupted submit leaves an orphan, never a dangling
+    # reference, and ``hsf storage prune`` reclaims it.
+    _activate_second_challenge()
+    _provisioned_workspace()
+
+    def _boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:
+        raise RuntimeError("interrupted before commit")
+
+    # Simulate a crash: the atomic write never ran and the in-process rollback
+    # never executed, so the published artifact survives with no submission row.
+    monkeypatch.setattr(SqliteSubmissionRecorder, "record", _boom)
+    monkeypatch.setattr(SubmissionCapture, "discard", lambda self, submission: False)
+
+    assert runner.invoke(app, ["submit"]).exit_code != 0
+
+    runtime = Runtime(load_settings())
+    assert runtime.practice_service().record().submissions == ()
+    orphan = _published_artifacts()
+    assert len(orphan) == 1
+
+    verify = runner.invoke(app, ["storage", "verify", "--json"])
+    assert verify.exit_code == 0
+    assert json.loads(verify.stdout)["orphaned_artifacts"] == list(orphan)
+
+    prune = runner.invoke(app, ["storage", "prune", "--json"])
+    assert json.loads(prune.stdout)["pruned_artifacts"] == list(orphan)
+    assert _published_artifacts() == ()

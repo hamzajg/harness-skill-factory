@@ -9,6 +9,8 @@ rewrites an earlier one.
 from __future__ import annotations
 
 import hashlib
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -20,7 +22,7 @@ from hsf.domain.submission import CheckEvidence, Submission
 from hsf.persistence.assignments import SqliteAssignmentRepository
 from hsf.persistence.database import Database
 from hsf.persistence.state import SqliteLocalStateRepository
-from hsf.persistence.submissions import SqliteSubmissionRepository
+from hsf.persistence.submissions import SqliteSubmissionRecorder, SqliteSubmissionRepository
 from hsf.submission.capture import SubmissionCapture
 from tests import support
 
@@ -72,6 +74,16 @@ def _persisted_assignment(tmp_path: Path) -> tuple[SqliteSubmissionRepository, A
     assignment = support.make_assignment(workspace)
     SqliteAssignmentRepository(database).add(assignment)
     return SqliteSubmissionRepository(database), assignment
+
+
+def _recorder(tmp_path: Path) -> tuple[Database, SqliteSubmissionRecorder, SqliteSubmissionRepository, Assignment]:
+    """Wire the atomic recorder and a reader against one persisted assignment."""
+    database = _database(tmp_path)
+    workspace = _workspace(tmp_path)
+    _write_workspace(workspace)
+    assignment = support.make_assignment(workspace)
+    SqliteAssignmentRepository(database).add(assignment)
+    return database, SqliteSubmissionRecorder(database), SqliteSubmissionRepository(database), assignment
 
 
 # -- Capture ----------------------------------------------------------------
@@ -370,3 +382,66 @@ def test_restoring_a_legacy_submission_raises(tmp_path: Path) -> None:
 
     with pytest.raises(ArtifactNotRecoverableError):
         capture.restore(submission, tmp_path / "restored")
+
+
+# -- Atomic submission recording (Prompt 01) --------------------------------
+
+
+def _deny_assignment_updates(database: Database) -> None:
+    """Install a trigger so the recorder's assignment UPDATE aborts on commit.
+
+    This injects a failure in the second write of the transaction while the first
+    (the submission insert) has already run, so a rollback must undo the insert.
+    """
+    with closing(database.connect()) as connection:
+        connection.execute(
+            "CREATE TRIGGER deny_assignment_update BEFORE UPDATE ON assignments "
+            "BEGIN SELECT RAISE(ABORT, 'assignment update denied'); END"
+        )
+        connection.commit()
+
+
+def test_recorder_commits_the_submission_and_assignment_together(tmp_path: Path) -> None:
+    # Acceptance 4: the appended snapshot and the assignment's pointer agree.
+    database, recorder, repository, assignment = _recorder(tmp_path)
+    submission = _capture(tmp_path)
+
+    recorder.record(submission, updated_at=SUBMITTED_AT)
+
+    assert repository.get(submission.id) == submission
+    refreshed = SqliteAssignmentRepository(database).get(assignment.id)
+    assert refreshed is not None
+    assert refreshed.active_submission_id == submission.id
+    assert refreshed.status == "submitted"
+
+
+def test_recorder_leaves_the_assignment_untouched_when_the_insert_fails(tmp_path: Path) -> None:
+    # Acceptance 2: a failure on the first write cannot partially apply the second.
+    database, recorder, repository, assignment = _recorder(tmp_path)
+    first = _capture(tmp_path, "sub-1", 1)
+    repository.add(first)
+    duplicate = first.model_copy(update={"attempt_number": 2})
+
+    with pytest.raises(sqlite3.IntegrityError):
+        recorder.record(duplicate, updated_at=SUBMITTED_AT)
+
+    refreshed = SqliteAssignmentRepository(database).get(assignment.id)
+    assert refreshed is not None
+    assert refreshed.active_submission_id is None
+    assert [item.id for item in repository.list_for_assignment(assignment.id)] == ["sub-1"]
+
+
+def test_recorder_rolls_back_the_submission_when_the_assignment_update_fails(tmp_path: Path) -> None:
+    # Acceptance 1: a failure on the assignment update cannot leave a submission row.
+    database, recorder, repository, assignment = _recorder(tmp_path)
+    _deny_assignment_updates(database)
+    submission = _capture(tmp_path, "sub-1", 1)
+
+    with pytest.raises(sqlite3.IntegrityError):
+        recorder.record(submission, updated_at=SUBMITTED_AT)
+
+    assert repository.get(submission.id) is None
+    assert repository.list_all() == ()
+    refreshed = SqliteAssignmentRepository(database).get(assignment.id)
+    assert refreshed is not None
+    assert refreshed.active_submission_id is None

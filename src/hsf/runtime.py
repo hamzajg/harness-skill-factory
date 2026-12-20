@@ -30,7 +30,7 @@ from hsf.config.settings import Settings
 from hsf.persistence.assessments import SqliteAssessmentRepository
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
 from hsf.persistence.database import Database
-from hsf.persistence.submissions import SqliteSubmissionRepository
+from hsf.persistence.submissions import SqliteSubmissionRecorder, SqliteSubmissionRepository
 from hsf.presentation.renderer import ChallengeRenderer
 from hsf.runner.adapters import RunnerRegistry, default_registry
 from hsf.runner.service import EvaluationService
@@ -104,7 +104,7 @@ class Runtime:
             EvaluationService(self.catalogue, self._registry, self._settings.workspace_root),
             SubmissionCapture(self._settings.workspace_root, FileSystemArtifactStore(self._settings.artifacts_root)),
             SqliteSubmissionRepository(self._database),
-            SqliteAssignmentRepository(self._database),
+            SqliteSubmissionRecorder(self._database),
         )
 
     def storage_service(self) -> StorageService:

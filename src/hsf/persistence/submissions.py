@@ -26,6 +26,43 @@ _INSERT_EVIDENCE = (
     " authoritative, status, exit_code, duration_seconds, stdout, stderr, recorded_at, workspace_digest) "
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
+#: Mark an assignment submitted and point it at its latest snapshot. Written in the
+#: same transaction as the submission insert so the two can never disagree.
+_MARK_ASSIGNMENT_SUBMITTED = "UPDATE assignments SET active_submission_id = ?, status = ?, updated_at = ? WHERE id = ?"
+
+
+def _insert_submission(connection: sqlite3.Connection, submission: Submission) -> None:
+    """Insert a submission and all of its child rows through ``connection``.
+
+    The caller owns the transaction, so this never commits on its own.
+    """
+    connection.execute(
+        _INSERT_SUBMISSION,
+        (
+            submission.id,
+            submission.assignment_id,
+            submission.attempt_number,
+            submission.challenge_id,
+            submission.challenge_version,
+            submission.content_digest,
+            submission.submitted_at,
+            submission.manifest_digest,
+            submission.artifact_reference,
+            int(submission.recoverable),
+        ),
+    )
+    connection.executemany(
+        "INSERT INTO submission_files (submission_id, path, size_bytes, sha256) VALUES (?, ?, ?, ?)",
+        [(submission.id, item.path, item.size_bytes, item.sha256) for item in submission.files],
+    )
+    connection.executemany(
+        "INSERT INTO submission_exclusions (submission_id, path) VALUES (?, ?)",
+        [(submission.id, path) for path in submission.exclusions],
+    )
+    connection.executemany(
+        "INSERT INTO submission_evidence (submission_id, evidence_id) VALUES (?, ?)",
+        [(submission.id, evidence_id) for evidence_id in submission.check_evidence_ids],
+    )
 
 
 class SqliteSubmissionRepository:
@@ -37,33 +74,7 @@ class SqliteSubmissionRepository:
     def add(self, submission: Submission) -> None:
         """Insert a complete snapshot, including its evidence references."""
         with closing(self._database.connect()) as connection:
-            connection.execute(
-                _INSERT_SUBMISSION,
-                (
-                    submission.id,
-                    submission.assignment_id,
-                    submission.attempt_number,
-                    submission.challenge_id,
-                    submission.challenge_version,
-                    submission.content_digest,
-                    submission.submitted_at,
-                    submission.manifest_digest,
-                    submission.artifact_reference,
-                    int(submission.recoverable),
-                ),
-            )
-            connection.executemany(
-                "INSERT INTO submission_files (submission_id, path, size_bytes, sha256) VALUES (?, ?, ?, ?)",
-                [(submission.id, item.path, item.size_bytes, item.sha256) for item in submission.files],
-            )
-            connection.executemany(
-                "INSERT INTO submission_exclusions (submission_id, path) VALUES (?, ?)",
-                [(submission.id, path) for path in submission.exclusions],
-            )
-            connection.executemany(
-                "INSERT INTO submission_evidence (submission_id, evidence_id) VALUES (?, ?)",
-                [(submission.id, evidence_id) for evidence_id in submission.check_evidence_ids],
-            )
+            _insert_submission(connection, submission)
             connection.commit()
 
     def get(self, submission_id: str) -> Submission | None:
@@ -160,6 +171,28 @@ class SqliteSubmissionRepository:
                 (assignment_id,),
             ).fetchall()
         return tuple(_row_to_evidence(row) for row in rows)
+
+
+class SqliteSubmissionRecorder:
+    """Atomically persist a submission and advance its assignment (Prompt 01).
+
+    The submission rows and the assignment's latest-submission pointer are two
+    pieces of learner state that must never disagree. Both are written through one
+    connection and committed together, so a failure can never leave a submission
+    row whose assignment does not point at it, nor an assignment pointing at a
+    submission that was never inserted.
+    """
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def record(self, submission: Submission, *, updated_at: str) -> None:
+        with self._database.transaction() as connection:
+            _insert_submission(connection, submission)
+            connection.execute(
+                _MARK_ASSIGNMENT_SUBMITTED,
+                (submission.id, "submitted", updated_at, submission.assignment_id),
+            )
 
 
 def _evidence_values(evidence: CheckEvidence) -> tuple[object, ...]:
@@ -265,4 +298,4 @@ def _parse_command(raw: object) -> tuple[str, ...]:
     return tuple(str(item) for item in parsed)
 
 
-__all__ = ["SqliteSubmissionRepository"]
+__all__ = ["SqliteSubmissionRecorder", "SqliteSubmissionRepository"]

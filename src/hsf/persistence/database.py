@@ -9,7 +9,8 @@ persistence arrives with the milestones that own those contracts.
 from __future__ import annotations
 
 import sqlite3
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,6 +87,27 @@ class Database:
         connection.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         connection.execute("PRAGMA journal_mode = WAL")
         return connection
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Run related writes through one connection, committing or rolling back together.
+
+        Every write made through the yielded connection is committed as a single
+        unit: if the block raises, the whole transaction is rolled back so a
+        multi-table learner-state update can never be left half-applied. The
+        connection is always closed. Callers that touch several tables
+        consistently (for example persisting a submission and advancing its
+        assignment) must use this rather than opening one connection per write.
+        """
+        connection = self.connect()
+        try:
+            yield connection
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def apply_migrations(self) -> list[str]:
         """Apply pending migrations and return the versions applied by this call."""

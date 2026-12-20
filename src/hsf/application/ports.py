@@ -113,6 +113,23 @@ class SubmissionRepository(Protocol):
 
 
 @runtime_checkable
+class SubmissionRecorder(Protocol):
+    """Atomically persist a submission and advance its assignment (Prompt 01).
+
+    Creating a submission writes two pieces of learner state that must never
+    disagree: the appended submission row (with its files and evidence links) and
+    its assignment's latest-submission pointer. An implementation must commit both
+    writes in a single transaction, or neither, so no failure can leave a
+    submission whose assignment does not point at it, or an assignment pointing at
+    a submission that was never inserted.
+    """
+
+    def record(self, submission: Submission, *, updated_at: str) -> None:
+        """Insert ``submission`` and point its assignment at it, atomically."""
+        ...
+
+
+@runtime_checkable
 class AssessmentRepository(Protocol):
     """Persist immutable, evidence-linked assessments.
 
@@ -221,5 +238,6 @@ __all__ = [
     "Catalogue",
     "CheckEvaluator",
     "PathRepository",
+    "SubmissionRecorder",
     "SubmissionRepository",
 ]

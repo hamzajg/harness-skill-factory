@@ -20,6 +20,7 @@ from hsf.application.ports import (
     Catalogue,
     CheckEvaluator,
     PathRepository,
+    SubmissionRecorder,
     SubmissionRepository,
 )
 from hsf.application.practice import PracticeService
@@ -32,7 +33,7 @@ from hsf.config.settings import Settings, load_settings
 from hsf.domain.assignment import Assignment, AssignmentStatus, ProgressionDecision
 from hsf.persistence.assessments import SqliteAssessmentRepository
 from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
-from hsf.persistence.submissions import SqliteSubmissionRepository
+from hsf.persistence.submissions import SqliteSubmissionRecorder, SqliteSubmissionRepository
 from hsf.runner.adapters import RunnerRegistry
 from hsf.runner.service import EvaluationService
 from hsf.runtime import Runtime
@@ -111,6 +112,7 @@ def test_concrete_adapters_satisfy_the_application_ports(tmp_path: Path) -> None
     assert isinstance(SqlitePathRepository(database), PathRepository)
     assert isinstance(SqliteAssignmentRepository(database), AssignmentRepository)
     assert isinstance(SqliteSubmissionRepository(database), SubmissionRepository)
+    assert isinstance(SqliteSubmissionRecorder(database), SubmissionRecorder)
     assert isinstance(SqliteAssessmentRepository(database), AssessmentRepository)
     assert isinstance(runtime.catalogue, Catalogue)
     evaluator = EvaluationService(runtime.catalogue, RunnerRegistry(), runtime.settings.workspace_root)

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from hsf.application.errors import SubmissionNotFoundError
-from hsf.application.ports import AssignmentRepository, CheckEvaluator, SubmissionRepository
+from hsf.application.ports import CheckEvaluator, SubmissionRecorder, SubmissionRepository
 from hsf.application.service import AssignmentView, ProgressionService
 from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence, Submission
@@ -81,7 +81,7 @@ class PracticeService:
         evaluation: CheckEvaluator,
         capture: SubmissionCapture,
         submissions: SubmissionRepository,
-        assignments: AssignmentRepository,
+        recorder: SubmissionRecorder,
         *,
         clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_submission_id,
@@ -90,7 +90,7 @@ class PracticeService:
         self._evaluation = evaluation
         self._capture = capture
         self._submissions = submissions
-        self._assignments = assignments
+        self._recorder = recorder
         self._clock = clock
         self._new_id = new_id
 
@@ -194,12 +194,18 @@ class PracticeService:
     def submit(self) -> SubmissionResult:
         """Capture the active workspace as an immutable submission.
 
-        The workspace is captured first, so the submission's learner
-        ``manifest_digest`` is known before evidence is selected. Only check
-        evidence produced from that exact snapshot is linked; evidence from a
-        workspace that has since changed is left unattached rather than presented
-        for different code. If the snapshot cannot be persisted, the published
-        artifact is rolled back so no orphan is left behind.
+        The workspace is captured and its artifact published first, so the
+        submission's learner ``manifest_digest`` is known before evidence is
+        selected. Only check evidence produced from that exact snapshot is linked;
+        evidence from a workspace that has since changed is left unattached rather
+        than presented for different code.
+
+        Persisting the submission and advancing its assignment happens through one
+        atomic recorder call, so the appended submission row and the assignment's
+        latest-submission pointer are committed together or not at all. If that
+        write fails, the published artifact is removed only when no row references
+        it; if the process is interrupted first, the artifact is left as an orphan
+        that ``hsf storage prune`` reconciles, never as a dangling reference.
         """
         view = self._progression.active()
         assignment = view.assignment
@@ -217,10 +223,13 @@ class PracticeService:
         evidence = self._submissions.latest_evidence(assignment.id, workspace_digest=manifest_digest)
         submission = captured.model_copy(update={"check_evidence_ids": tuple(item.id for item in evidence)})
         try:
-            self._submissions.add(submission)
-            self._assignments.record_submission(assignment.id, submission.id, updated_at=self._clock())
+            self._recorder.record(submission, updated_at=self._clock())
         except BaseException:
-            self._capture.discard(submission)
+            # The atomic write either committed both rows or none. Only remove the
+            # artifact when no row references it, so a partially-applied failure
+            # can never delete a snapshot the learner still has.
+            if self._submissions.get(submission.id) is None:
+                self._capture.discard(submission)
             raise
         return SubmissionResult(submission=submission, evidence=evidence)
 

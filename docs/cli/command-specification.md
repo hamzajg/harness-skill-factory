@@ -19,6 +19,7 @@ This document is the detailed command contract. See `docs/product/cli-experience
 | `hsf revise` | Reopen assignment workspace | Updates assignment activity only |
 | `hsf continue` | Record continue/skip/revisit decision | Updates progression decision |
 | `hsf history` | List assignments, attempts, assessments | None |
+| `hsf mcp serve` | Serve HSF to an MCP-compatible host over stdio | Reads/writes local learner state |
 | `hsf report [id]` | Display/export assessment | None or writes requested export |
 | `hsf mentor` | Ask policy-compliant mentor | Sends authorized context to configured model |
 | `hsf hint` | Request graduated hint | Sends authorized context to configured model |

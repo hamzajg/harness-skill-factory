@@ -7,7 +7,7 @@ These are logical modules. Do not split them into separate processes for the ini
 The layers point inward, and dependencies only ever cross inward:
 
 ```
-delivery (CLI, later MCP/HTTP) -> application -> domain
+delivery (CLI, MCP; HTTP later) -> application -> domain
 infrastructure adapters        -> application-owned ports
 ```
 

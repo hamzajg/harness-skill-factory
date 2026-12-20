@@ -1,0 +1,573 @@
+"""Build the HSF Model Context Protocol server from the shared runtime.
+
+This is the MCP delivery adapter. It binds the single composition root
+(:class:`hsf.runtime.Runtime`) to the Model Context Protocol and registers a
+small, purpose-specific tool/resource/prompt surface over the existing HSF use
+cases. It contains no progression, persistence, or assessment business logic:
+each handler validates its narrow inputs, delegates to a runtime service, and
+maps domain results onto the structured contracts in :mod:`hsf.mcp.contracts`.
+
+Security posture (ADR-003, M4.2, M4.4):
+
+* checks and submissions require an explicit confirmation, and the runtime
+  re-derives its own per-run consent, so a caller can never fabricate consent;
+* outputs carry no absolute workspace paths, environment values, or secrets, and
+  recorded output text is truncated to a fixed bound;
+* no generic shell, arbitrary file read/write, raw SQL, or process tool is
+  exposed; HSF advertises learning-lifecycle capabilities only.
+
+The ``mcp`` SDK is imported at the top of this module. Importing
+:mod:`hsf.mcp.server` is therefore the only place HSF couples to the SDK;
+ordinary CLI commands never import it (acceptance 9).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Final
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ResourceError, ToolError
+
+from hsf import __version__
+from hsf.application.errors import AssignmentError
+from hsf.application.practice import CheckRunResult, PracticeRecord, PracticeService, PracticeTarget, SubmissionResult
+from hsf.application.service import AssignmentView
+from hsf.catalogue.errors import CatalogueError
+from hsf.catalogue.loader import resolve_declared_file
+from hsf.catalogue.repository import ChallengeRecord
+from hsf.domain.models import Challenge, Skill
+from hsf.domain.submission import CheckEvidence, Submission
+from hsf.mcp.contracts import (
+    AssessmentContext,
+    AssignmentStatus,
+    ChallengeInfo,
+    ChallengeSummary,
+    CheckOutcome,
+    CheckRunOutcome,
+    CompetencySummary,
+    ConsentScope,
+    ContinueOutcome,
+    DecisionSummary,
+    DeliverableSummary,
+    EvidenceSummary,
+    SkillContext,
+    SkillList,
+    SkillSummary,
+    SubmissionOutcome,
+    SubmissionSummary,
+)
+from hsf.runner.errors import ChecksNotDeclaredError, RunnerError
+from hsf.runner.service import ExecutionConsent
+from hsf.runtime import Runtime
+from hsf.workspace.errors import WorkspaceError
+
+#: Maximum length of recorded check output text returned to a host.
+_OUTPUT_LIMIT: Final = 4000
+#: Maximum length of an error message returned to a host.
+_ERROR_LIMIT: Final = 600
+
+#: Server instructions surfaced to MCP hosts. Kept self-contained and short so a
+#: host that only reads the leading text still understands the boundary.
+_INSTRUCTIONS: Final = (
+    "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
+    "skills, inspect the active assignment and challenge, read the assessment rubric, run the "
+    "challenge's declared checks, capture a submission, and record a continuation. HSF does not expose "
+    "shell, filesystem, or database tools; use your host's own tools for development work. Practice "
+    "mode is a declared policy, not an enforced sandbox, and MCP cannot disable your host's native "
+    "tools. Ask the learner before running checks or capturing a submission, and never present a "
+    "verdict HSF did not record as evidence."
+)
+
+_ASSESSMENT_NOTE: Final = (
+    "Deterministic evidence and submission status only. HSF records no assessment verdict here; any "
+    "assessment must cite this evidence and is produced by a later milestone."
+)
+
+
+def build_server(runtime: Runtime) -> MCPServer[None]:
+    """Return an MCP server bound to ``runtime``.
+
+    The runtime owns all wiring and learner state, so the same setup serves the
+    CLI and MCP identically; building a server never mutates progress.
+    """
+    server: MCPServer[None] = MCPServer(
+        name="hsf",
+        title="Harness Skill Factory",
+        version=__version__,
+        instructions=_INSTRUCTIONS,
+    )
+    _register_tools(server, runtime)
+    _register_resources(server, runtime)
+    _register_prompts(server, runtime)
+    return server
+
+
+# -- Tools -----------------------------------------------------------------
+
+
+def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
+    @server.tool(name="hsf_list_skills")
+    def hsf_list_skills() -> SkillList:
+        """List the skills available in the local HSF content catalogue."""
+        with _translated(ToolError):
+            skills = runtime.catalogue.list_skills()
+        return SkillList(items=tuple(_skill_summary(skill) for skill in skills), total=len(skills))
+
+    @server.tool(name="hsf_get_current_assignment")
+    def hsf_get_current_assignment() -> AssignmentStatus:
+        """Return the active assignment, its status, and the scope its checks confirm."""
+        with _translated(ToolError):
+            service = runtime.practice_service()
+            view = service.active()
+            record = service.record()
+            consent = _consent_or_none(service)
+        return _assignment_status(view, record, consent)
+
+    @server.tool(name="hsf_get_challenge")
+    def hsf_get_challenge(challenge_id: str | None = None) -> ChallengeInfo:
+        """Return one challenge's metadata, defaulting to the active challenge."""
+        with _translated(ToolError):
+            if challenge_id is None:
+                active = runtime.progression_service().active()
+                challenge_record = runtime.catalogue.get_challenge(active.assignment.challenge_id)
+            else:
+                challenge_record = runtime.catalogue.get_challenge(challenge_id)
+        return _challenge_info(challenge_record)
+
+    @server.tool(name="hsf_run_checks")
+    def hsf_run_checks(confirm: bool = False, expected_consent: ConsentScope | None = None) -> CheckRunOutcome:
+        """Run the active challenge's declared checks; requires explicit confirmation.
+
+        Confirmation is deliberate: the runtime consent is always re-derived from
+        the current assignment, so the ``expected_consent`` echo is only checked
+        for staleness and can never grant execution on its own.
+        """
+        with _translated(ToolError):
+            service = runtime.practice_service()
+            target = _active_target(service)
+            if not target.has_checks:
+                return CheckRunOutcome(
+                    assignment_id=target.assignment_id,
+                    challenge_id=target.challenge_id,
+                    ran=False,
+                    consent_required=False,
+                    message=(
+                        f"Challenge {target.challenge_id} declares no automated checks. "
+                        "Practise it manually and review it against its rubric."
+                    ),
+                )
+            consent = service.consent_request()
+            scope = _scope_of(consent)
+            if not confirm:
+                return CheckRunOutcome(
+                    assignment_id=target.assignment_id,
+                    challenge_id=target.challenge_id,
+                    ran=False,
+                    consent_required=True,
+                    message=(
+                        f"Running the {target.adapter} checks executes code on this machine and is not a "
+                        "hardened sandbox. Re-call with confirm=true and this consent scope to proceed."
+                    ),
+                    consent=scope,
+                )
+            if expected_consent is not None and not _echoes_scope(expected_consent, scope):
+                raise ToolError(
+                    "The supplied consent scope does not match the resolved checks: the challenge, "
+                    "version, content, adapter, or check definition changed. Re-read "
+                    "hsf_get_current_assignment and confirm the current scope again."
+                )
+            result = service.run_checks(consent=consent)
+        return _check_run_outcome(result)
+
+    @server.tool(name="hsf_submit")
+    def hsf_submit(confirm: bool = False, expected_content_digest: str | None = None) -> SubmissionOutcome:
+        """Capture the active workspace as an immutable submission; requires confirmation."""
+        with _translated(ToolError):
+            service = runtime.practice_service()
+            view = service.active()
+            if expected_content_digest is not None and expected_content_digest != view.assignment.content_digest:
+                raise ToolError(
+                    "The supplied content digest does not match the active assignment. "
+                    "Re-read hsf_get_current_assignment before submitting."
+                )
+            if not confirm:
+                return SubmissionOutcome(
+                    captured=False,
+                    message=(
+                        "Capturing a submission writes an immutable, append-only snapshot of the workspace. "
+                        "Re-call with confirm=true to proceed."
+                    ),
+                    assignment_id=view.assignment.id,
+                    challenge_id=view.assignment.challenge_id,
+                )
+            result = service.submit()
+        return _submission_outcome(result)
+
+    @server.tool(name="hsf_get_assessment_context")
+    def hsf_get_assessment_context() -> AssessmentContext:
+        """Return existing submissions and check evidence for the active assignment."""
+        with _translated(ToolError):
+            service = runtime.practice_service()
+            view = service.active()
+            record = service.record()
+        return _assessment_context(view, record)
+
+    @server.tool(name="hsf_continue")
+    def hsf_continue(reason: str | None = None) -> ContinueOutcome:
+        """Record a continuation decision and resolve the next eligible challenge."""
+        with _translated(ToolError):
+            result = runtime.progression_service().advance("continue", reason=reason)
+        next_assignment = result.next_assignment
+        return ContinueOutcome(
+            action=result.decision.action,
+            resolved_assignment_id=result.resolved.id,
+            resolved_challenge_id=result.resolved.challenge_id,
+            next_assignment_id=next_assignment.id if next_assignment is not None else None,
+            next_challenge_id=next_assignment.challenge_id if next_assignment is not None else None,
+            path_complete=next_assignment is None,
+        )
+
+
+# -- Resources -------------------------------------------------------------
+
+
+def _register_resources(server: MCPServer[None], runtime: Runtime) -> None:
+    @server.resource(
+        "hsf://skill/{+skill_id}",
+        name="hsf-skill-context",
+        description="Read-only context for one catalogue skill and its ordered challenges.",
+        mime_type="application/json",
+    )
+    def hsf_skill_resource(skill_id: str) -> str:
+        with _translated(ResourceError):
+            record = runtime.catalogue.get_skill(skill_id)
+            challenges = runtime.catalogue.list_challenges(skill_id)
+        return _skill_context(record.skill, challenges).model_dump_json(indent=2)
+
+    @server.resource(
+        "hsf://challenge/{+challenge_id}",
+        name="hsf-challenge",
+        description="Read-only metadata for one challenge, including its declared checks.",
+        mime_type="application/json",
+    )
+    def hsf_challenge_resource(challenge_id: str) -> str:
+        with _translated(ResourceError):
+            challenge_record = runtime.catalogue.get_challenge(challenge_id)
+        return _challenge_info(challenge_record).model_dump_json(indent=2)
+
+    @server.resource(
+        "hsf://rubric/{+challenge_id}",
+        name="hsf-rubric",
+        description="The declared assessment rubric document for one challenge.",
+        mime_type="text/yaml",
+    )
+    def hsf_rubric_resource(challenge_id: str) -> str:
+        with _translated(ResourceError):
+            challenge_record = runtime.catalogue.get_challenge(challenge_id)
+            relative = challenge_record.challenge.assessment.rubric
+            path = resolve_declared_file(
+                challenge_record.directory,
+                relative,
+                owner=f"Challenge {challenge_record.challenge.id!r} rubric",
+            )
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError as exc:
+                raise ResourceError(f"The rubric for {challenge_id} could not be read: {exc}") from exc
+        return _bounded(text, _OUTPUT_LIMIT)[0]
+
+    @server.resource(
+        "hsf://assignment/current",
+        name="hsf-current-assignment",
+        description="The active assignment's status; reports an actionable error when none exists.",
+        mime_type="application/json",
+    )
+    def hsf_assignment_resource() -> str:
+        with _translated(ResourceError):
+            service = runtime.practice_service()
+            view = service.active()
+            record = service.record()
+            consent = _consent_or_none(service)
+        return _assignment_status(view, record, consent).model_dump_json(indent=2)
+
+
+# -- Prompts ---------------------------------------------------------------
+
+
+def _register_prompts(server: MCPServer[None], runtime: Runtime) -> None:
+    @server.prompt(
+        name="hsf-practice-briefing",
+        description="A short briefing on using HSF for the current practice session.",
+    )
+    def hsf_practice_briefing() -> str:
+        lines = [
+            "You are assisting a learner who practises engineering skills with Harness Skill Factory (HSF).",
+            "Use the HSF tools for the learning lifecycle: inspect the assignment, read the challenge and",
+            "rubric, run the challenge's declared checks, and capture a submission. HSF exposes no shell or",
+            "file tools. Practice mode is a declared policy, not an enforced sandbox, and MCP cannot disable",
+            "your host's native tools. Ask the learner before running checks or capturing a submission, and",
+            "never present a verdict HSF did not record as evidence.",
+        ]
+        try:
+            view = runtime.progression_service().active()
+        except (AssignmentError, CatalogueError):
+            lines.append(
+                "No active assignment is open. Start one in the CLI with 'hsf path use <skill-id>' and "
+                "'hsf challenge next'."
+            )
+        else:
+            lines.append(
+                f"Active assignment {view.assignment.id}: challenge {view.challenge.id} "
+                f"({view.challenge.title}), practice mode {view.assignment.practice_mode}."
+            )
+        return "\n".join(lines)
+
+
+# -- Mapping helpers -------------------------------------------------------
+
+
+def _skill_summary(skill: Skill) -> SkillSummary:
+    return SkillSummary(
+        id=skill.id,
+        title=skill.title,
+        version=skill.version,
+        domain=skill.domain,
+        challenge_count=len(skill.challenge_ids),
+        practice_modes=tuple(skill.practice_modes),
+    )
+
+
+def _challenge_summary(challenge: Challenge) -> ChallengeSummary:
+    return ChallengeSummary(
+        id=challenge.id,
+        title=challenge.title,
+        sequence=challenge.sequence,
+        difficulty=challenge.difficulty,
+        estimated_minutes=challenge.estimated_minutes,
+    )
+
+
+def _skill_context(skill: Skill, challenges: tuple[ChallengeRecord, ...]) -> SkillContext:
+    return SkillContext(
+        id=skill.id,
+        title=skill.title,
+        version=skill.version,
+        domain=skill.domain,
+        description=skill.description,
+        target_audience=skill.target_audience,
+        learning_outcomes=tuple(skill.learning_outcomes),
+        competencies=tuple(
+            CompetencySummary(id=item.id, title=item.title, dimensions=tuple(item.dimensions))
+            for item in skill.competencies
+        ),
+        practice_modes=tuple(skill.practice_modes),
+        progression_strategy=skill.progression.strategy,
+        challenges=tuple(_challenge_summary(record.challenge) for record in challenges),
+    )
+
+
+def _challenge_info(record: ChallengeRecord) -> ChallengeInfo:
+    challenge = record.challenge
+    execution = challenge.execution
+    has_checks = bool(execution is not None and execution.mode == "adapter" and execution.adapter and execution.checks)
+    policy = challenge.ai_policy
+    return ChallengeInfo(
+        id=challenge.id,
+        version=challenge.version,
+        skill_id=challenge.skill_id,
+        title=challenge.title,
+        summary=challenge.summary,
+        sequence=challenge.sequence,
+        difficulty=challenge.difficulty,
+        type=challenge.type,
+        estimated_minutes=challenge.estimated_minutes,
+        objectives=tuple(challenge.objectives),
+        constraints=tuple(challenge.constraints),
+        practice_modes=tuple(challenge.practice_modes),
+        deliverables=tuple(
+            DeliverableSummary(id=item.id, description=item.description, required=item.required)
+            for item in challenge.deliverables
+        ),
+        assets=tuple(challenge.assets),
+        has_checks=has_checks,
+        adapter=execution.adapter if execution is not None else None,
+        checks_source=(execution.checks_source or "canonical") if has_checks and execution is not None else None,
+        checks=tuple(execution.checks) if has_checks and execution is not None else (),
+        hint_level=policy.hint_level if policy is not None else None,
+        implementation_generation=policy.implementation_generation if policy is not None else None,
+        pass_required_for_completion=challenge.assessment.pass_required_for_completion,
+    )
+
+
+def _assignment_status(
+    view: AssignmentView,
+    record: PracticeRecord,
+    consent: ConsentScope | None,
+) -> AssignmentStatus:
+    assignment = view.assignment
+    return AssignmentStatus(
+        assignment_id=assignment.id,
+        skill_id=assignment.skill_id,
+        challenge_id=assignment.challenge_id,
+        challenge_version=assignment.challenge_version,
+        content_digest=assignment.content_digest,
+        practice_mode=assignment.practice_mode,
+        status=assignment.status,
+        created_at=assignment.created_at,
+        active_submission_id=assignment.active_submission_id,
+        submission_count=len(record.submissions),
+        decisions=tuple(
+            DecisionSummary(action=item.action, timestamp=item.timestamp, reason=item.reason)
+            for item in assignment.decisions
+        ),
+        consent=consent,
+    )
+
+
+def _check_outcome(item: CheckEvidence) -> CheckOutcome:
+    stdout, stdout_truncated = _bounded(item.stdout, _OUTPUT_LIMIT)
+    stderr, stderr_truncated = _bounded(item.stderr, _OUTPUT_LIMIT)
+    return CheckOutcome(
+        adapter=item.adapter,
+        authoritative=item.authoritative,
+        status=item.status,
+        exit_code=item.exit_code,
+        duration_seconds=item.duration_seconds,
+        checks_source=item.checks_source,
+        stdout=stdout,
+        stderr=stderr,
+        output_truncated=stdout_truncated or stderr_truncated,
+    )
+
+
+def _check_run_outcome(result: CheckRunResult) -> CheckRunOutcome:
+    return CheckRunOutcome(
+        assignment_id=result.assignment_id,
+        challenge_id=result.challenge_id,
+        ran=True,
+        consent_required=False,
+        message=f"Ran {len(result.evidence)} check(s) for the active challenge.",
+        checks=tuple(_check_outcome(item) for item in result.evidence),
+    )
+
+
+def _submission_summary(submission: Submission) -> SubmissionSummary:
+    return SubmissionSummary(
+        submission_id=submission.id,
+        attempt_number=submission.attempt_number,
+        submitted_at=submission.submitted_at,
+        file_count=len(submission.files),
+        manifest_digest=submission.manifest_digest,
+        recoverable=submission.recoverable,
+        linked_evidence_count=len(submission.check_evidence_ids),
+    )
+
+
+def _submission_outcome(result: SubmissionResult) -> SubmissionOutcome:
+    submission = result.submission
+    return SubmissionOutcome(
+        captured=True,
+        message=f"Captured submission {submission.id} (attempt {submission.attempt_number}).",
+        assignment_id=submission.assignment_id,
+        challenge_id=submission.challenge_id,
+        submission=_submission_summary(submission),
+    )
+
+
+def _evidence_summary(item: CheckEvidence) -> EvidenceSummary:
+    stdout, stdout_truncated = _bounded(item.stdout, _OUTPUT_LIMIT)
+    stderr, stderr_truncated = _bounded(item.stderr, _OUTPUT_LIMIT)
+    return EvidenceSummary(
+        evidence_id=item.id,
+        adapter=item.adapter,
+        checks_source=item.checks_source,
+        authoritative=item.authoritative,
+        status=item.status,
+        exit_code=item.exit_code,
+        duration_seconds=item.duration_seconds,
+        recorded_at=item.recorded_at,
+        workspace_digest=item.workspace_digest,
+        stdout=stdout,
+        stderr=stderr,
+        output_truncated=stdout_truncated or stderr_truncated,
+    )
+
+
+def _assessment_context(view: AssignmentView, record: PracticeRecord) -> AssessmentContext:
+    assignment = view.assignment
+    return AssessmentContext(
+        assignment_id=assignment.id,
+        challenge_id=assignment.challenge_id,
+        challenge_version=assignment.challenge_version,
+        content_digest=assignment.content_digest,
+        status=assignment.status,
+        submissions=tuple(_submission_summary(item) for item in record.submissions),
+        evidence=tuple(_evidence_summary(item) for item in record.evidence),
+        note=_ASSESSMENT_NOTE,
+    )
+
+
+# -- Shared plumbing -------------------------------------------------------
+
+
+@contextmanager
+def _translated(error_type: type[Exception]) -> Iterator[None]:
+    """Map domain failures onto a bounded MCP error of ``error_type``.
+
+    Handler bodies contain no business rules; this is the one place that turns the
+    application's typed errors into actionable, bounded protocol errors.
+    """
+    try:
+        yield
+    except error_type:
+        raise
+    except (CatalogueError, AssignmentError, RunnerError, WorkspaceError) as exc:
+        raise error_type(_bounded(str(exc), _ERROR_LIMIT)[0]) from exc
+
+
+def _bounded(text: str, limit: int) -> tuple[str, bool]:
+    """Return ``text`` capped at ``limit`` characters, plus whether it was cut."""
+    if len(text) <= limit:
+        return text, False
+    return text[:limit], True
+
+
+def _active_target(service: PracticeService) -> PracticeTarget:
+    """Resolve what the active assignment can execute, or how it was refused."""
+    return service.target()
+
+
+def _consent_or_none(service: PracticeService) -> ConsentScope | None:
+    """Return the active assignment's consent scope, or ``None`` without checks."""
+    try:
+        return _scope_of(service.consent_request())
+    except ChecksNotDeclaredError:
+        return None
+
+
+def _scope_of(consent: ExecutionConsent) -> ConsentScope:
+    return ConsentScope(
+        challenge_id=consent.challenge_id,
+        challenge_version=consent.challenge_version,
+        content_digest=consent.content_digest,
+        adapter=consent.adapter,
+        checks_digest=consent.checks_digest,
+        checks_source=consent.checks_source,
+    )
+
+
+def _echoes_scope(expected: ConsentScope, actual: ConsentScope) -> bool:
+    """Return whether a caller's echoed scope matches the resolved consent scope."""
+    return (
+        expected.challenge_id == actual.challenge_id
+        and expected.challenge_version == actual.challenge_version
+        and expected.content_digest == actual.content_digest
+        and expected.adapter == actual.adapter
+        and expected.checks_digest == actual.checks_digest
+        and expected.checks_source == actual.checks_source
+    )
+
+
+__all__ = ["build_server"]

@@ -8,14 +8,19 @@ across a boundary it must not cross:
 * domain modules stay pure - only the standard library and ``hsf.domain`` itself
   (acceptance 2);
 * concrete persistence is reached only from the composition root
-  (:mod:`hsf.runtime`) and the persistence package itself (acceptance 3 and 8).
+  (:mod:`hsf.runtime`) and the persistence package itself (acceptance 3 and 8);
+* the optional MCP SDK couples only to the MCP adapter package, and importing
+  the CLI never imports it, so the standalone CLI has no startup coupling to an
+  optional delivery dependency (M4.4 acceptance 9).
 
-They use only the standard library, so guarding the boundary adds no dependency.
+They use the standard library only, so guarding the boundary adds no dependency.
 """
 
 from __future__ import annotations
 
 import ast
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -107,3 +112,29 @@ def test_concrete_persistence_is_only_reached_from_the_composition_root() -> Non
 def test_cli_delegates_to_the_runtime_composition_root() -> None:
     session = next(module for module in _shipped_modules() if module.name == "hsf.cli.session")
     assert "hsf.runtime" in session.imports
+
+
+def test_only_the_mcp_adapter_imports_the_mcp_sdk() -> None:
+    """The optional MCP SDK couples to the MCP adapter package and nowhere else."""
+    offenders = [
+        module.name
+        for module in _shipped_modules()
+        if not module.name.startswith("hsf.mcp")
+        and any(_infrastructure_root(imported) == "mcp" for imported in module.imports)
+    ]
+    assert not offenders, "Only hsf.mcp may import the MCP SDK: " + "; ".join(offenders)
+
+
+def test_importing_the_cli_does_not_import_the_mcp_sdk() -> None:
+    """M4.4 acceptance 9: ordinary CLI startup is free of the optional SDK.
+
+    This runs in a subprocess because this test module itself may have imported
+    the SDK elsewhere; a fresh interpreter isolates the startup path.
+    """
+    outcome = subprocess.run(
+        [sys.executable, "-c", "import hsf.cli.app, sys; print('mcp' in sys.modules)"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert outcome.stdout.strip() == "False"

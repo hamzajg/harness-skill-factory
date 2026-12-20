@@ -28,6 +28,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# MCP adapter for AI coding hosts (``hsf mcp serve``). Optional so ordinary CLI
+# commands never import the SDK; the command reports a clear error when absent.
+mcp = [
+  "mcp>=2,<3",
+]
 dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",

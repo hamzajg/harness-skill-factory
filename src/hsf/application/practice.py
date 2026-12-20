@@ -61,6 +61,21 @@ class SubmissionResult:
     evidence: tuple[CheckEvidence, ...]
 
 
+@dataclass(frozen=True)
+class PracticeRecord:
+    """The active assignment's recorded submissions and check evidence.
+
+    This is a read-only view of existing learner state, for surfaces that must
+    report what has already been recorded (the MCP assessment context) without
+    running anything or deriving new findings. It carries no assessment result:
+    deterministic evidence and submission status only.
+    """
+
+    assignment_id: str
+    submissions: tuple[Submission, ...]
+    evidence: tuple[CheckEvidence, ...]
+
+
 class PracticeService:
     """Run deterministic checks and capture immutable submissions."""
 
@@ -146,6 +161,22 @@ class PracticeService:
         view = self._progression.active()
         return self._capture.plan(Path(view.assignment.workspace))
 
+    def record(self) -> PracticeRecord:
+        """Return the active assignment's existing submissions and check evidence.
+
+        Read-only: it neither runs checks nor mutates any state. It exists so a
+        surface that must report what has already been recorded (the MCP
+        assessment context) can do so without duplicating repository queries or
+        deriving new findings in the delivery layer.
+        """
+        view = self._progression.active()
+        assignment_id = view.assignment.id
+        return PracticeRecord(
+            assignment_id=assignment_id,
+            submissions=self._submissions.list_for_assignment(assignment_id),
+            evidence=self._submissions.list_evidence_for_assignment(assignment_id),
+        )
+
     def submit(self) -> SubmissionResult:
         """Capture the active workspace as an immutable submission.
 
@@ -182,6 +213,7 @@ class PracticeService:
 
 __all__ = [
     "CheckRunResult",
+    "PracticeRecord",
     "PracticeService",
     "PracticeTarget",
     "SubmissionResult",

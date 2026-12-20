@@ -51,6 +51,7 @@ from hsf.application.ports import (
     SubmissionRepository,
 )
 from hsf.application.service import AssignmentView
+from hsf.artifacts.errors import ArtifactIntegrityError
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue
 from hsf.cli.app import app
 from hsf.cli.console import EXIT_CONSENT_REQUIRED, EXIT_RUNTIME_UNAVAILABLE, EXIT_STATE_ERROR
@@ -212,12 +213,25 @@ class _FakeArtifacts:
     def __init__(self, files: dict[str, str]) -> None:
         self._files = dict(files)
 
-    def restore(self, reference: str, target_dir: Path) -> tuple[SubmissionFile, ...]:
+    def restore(
+        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    ) -> tuple[SubmissionFile, ...]:
         for relative, text in self._files.items():
             destination = target_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(text, encoding="utf-8")
         return ()
+
+
+class _TamperedArtifacts:
+    """An :class:`~hsf.artifacts.store.ArtifactStore` whose restore always fails verification."""
+
+    def restore(
+        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    ) -> tuple[SubmissionFile, ...]:
+        raise ArtifactIntegrityError(
+            "Artifact file 'solution.py' does not match its recorded content hash.", category="content"
+        )
 
 
 class _FakeSubmissionRepository:
@@ -416,6 +430,7 @@ def _harness(
     provider: _FakeProvider | None,
     practice_modes: tuple[PracticeMode, ...] = ("pure-craft",),
     hint_level: str = "conceptual",
+    artifacts: _FakeArtifacts | _TamperedArtifacts | None = None,
 ) -> _Harness:
     root = _write_catalogue(tmp_path / "content", practice_modes=practice_modes, hint_level=hint_level)
     catalogue = ContentCatalogue.load(root)
@@ -441,7 +456,7 @@ def _harness(
         clock=lambda: _ASSESSED_AT,
         new_id=_Counter().next,
     )
-    artifacts = _FakeArtifacts({"solution.py": "def solve():\n    return 1\n"})
+    artifacts = artifacts or _FakeArtifacts({"solution.py": "def solve():\n    return 1\n"})
     view = AssignmentView(assignment=assignment, challenge=challenge.challenge)
     service = AiService(
         catalogue,
@@ -822,6 +837,20 @@ def test_assessment_records_exact_versions_and_provenance(tmp_path: Path) -> Non
     assert assessment.evaluator.provider == "fake-provider"
     assert assessment.evaluator.model == "fake-model"
     assert assessment.evaluator.prompt_version == ASSESSMENT_PROMPT_VERSION
+
+
+def test_ai_assessment_consumes_only_verified_content(tmp_path: Path) -> None:
+    # Acceptance 7: a tampered artifact is refused before any content reaches the model.
+    provider = _FakeProvider(text=_GOOD_DRAFT)
+    harness = _harness(tmp_path, provider=provider, artifacts=_TamperedArtifacts())
+    harness.new_submission()
+    harness.add_evidence()
+
+    with pytest.raises(ArtifactIntegrityError):
+        harness.service.assess(consent=harness.consent("assessment"))
+
+    assert provider.requests == []
+    assert harness.assessments.list_for_assignment(harness.assignment.id) == ()
 
 
 def test_ai_supplies_qualitative_criteria_and_appends_findings(tmp_path: Path) -> None:

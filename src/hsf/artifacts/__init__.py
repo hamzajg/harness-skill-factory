@@ -13,6 +13,7 @@ from hsf.artifacts.errors import (
     ArtifactIntegrityError,
     ArtifactMissingError,
     ArtifactNotRecoverableError,
+    ArtifactRestoreError,
     UnsafeArtifactPathError,
 )
 from hsf.artifacts.manifest import CONTENT_DIRNAME, MANIFEST_FILENAME, StoredManifest, read_manifest
@@ -35,6 +36,7 @@ __all__ = [
     "ArtifactIntegrityError",
     "ArtifactMissingError",
     "ArtifactNotRecoverableError",
+    "ArtifactRestoreError",
     "ArtifactStore",
     "FileSystemArtifactStore",
     "StoredManifest",

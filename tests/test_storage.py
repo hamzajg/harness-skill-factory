@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from hsf.application.storage import StorageService
-from hsf.artifacts.errors import ArtifactMissingError, ArtifactNotRecoverableError
+from hsf.artifacts.errors import ArtifactIntegrityError, ArtifactMissingError, ArtifactNotRecoverableError
 from hsf.artifacts.snapshot import image_workspace
 from hsf.artifacts.store import FileSystemArtifactStore, submission_reference
 from hsf.domain.submission import Submission
@@ -145,6 +145,22 @@ def test_restore_writes_the_original_bytes(tmp_path: Path) -> None:
 
     assert [item.path for item in restored] == ["starter/solution.py"]
     assert (tmp_path / "out" / "starter" / "solution.py").read_bytes() == b"x = 1\n"
+
+
+def test_restore_refuses_a_tampered_artifact(tmp_path: Path) -> None:
+    # Acceptance 1/7: the recovery path verifies bytes and exposes nothing on failure.
+    fixture = _setup(tmp_path)
+    submission = _persist(fixture)
+    stored = fixture.store.root / "submissions" / "sub-1" / "files" / "starter" / "solution.py"
+    stored.write_text("evil\n", encoding="utf-8")
+    service = StorageService(fixture.store, fixture.repository)
+
+    with pytest.raises(ArtifactIntegrityError):
+        service.restore(submission.id, tmp_path / "out")
+
+    assert not (tmp_path / "out").exists()
+    assert service.verify(submission.id) is False
+    assert [item.state for item in service.status().submissions] == ["missing"]
 
 
 def test_get_unknown_submission_raises(tmp_path: Path) -> None:

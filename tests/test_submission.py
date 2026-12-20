@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from hsf.artifacts.errors import ArtifactExistsError, ArtifactNotRecoverableError
+from hsf.artifacts.errors import ArtifactExistsError, ArtifactIntegrityError, ArtifactNotRecoverableError
 from hsf.artifacts.store import FileSystemArtifactStore, submission_reference
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import CheckEvidence, Submission
@@ -164,6 +164,19 @@ def test_editing_the_workspace_after_capture_does_not_change_the_snapshot(tmp_pa
     capture.restore(submission, tmp_path / "restored")
     assert (tmp_path / "restored" / "starter" / "solution.py").read_bytes() == b"x = 1\n"
     assert not (tmp_path / "restored" / "starter" / "extra.py").exists()
+
+
+def test_capture_restore_rejects_a_tampered_artifact(tmp_path: Path) -> None:
+    # Acceptance 1/7: the capture restore path verifies before exposing content.
+    submission = _capture(tmp_path)
+    capture = SubmissionCapture(tmp_path / "ws", _store(tmp_path))
+    stored = _store(tmp_path).root / "submissions" / "sub-1" / "files" / "starter" / "solution.py"
+    stored.write_text("evil\n", encoding="utf-8")
+
+    assert capture.verify(submission) is False
+    with pytest.raises(ArtifactIntegrityError):
+        capture.restore(submission, tmp_path / "restored")
+    assert not (tmp_path / "restored").exists()
 
 
 def test_a_second_submission_creates_a_separate_immutable_artifact(tmp_path: Path) -> None:

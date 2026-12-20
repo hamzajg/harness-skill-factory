@@ -620,8 +620,9 @@ class AiService:
     def _submission_files(self, submission: Submission) -> tuple[tuple[str, str, bool], ...]:
         """Return each captured file's bounded text as ``(path, text, truncated)``.
 
-        Contents are read through the artifact store into a temporary directory;
-        they are bounded in size and never logged. Binary-looking files are skipped.
+        Contents are read through the artifact store's *verified* restore into a
+        temporary directory, so no unverified or tampered bytes can reach a model.
+        They are bounded in size and never logged. Binary-looking files are skipped.
         """
         reference = submission.artifact_reference
         if reference is None:  # pragma: no cover - guarded by _require_submission
@@ -630,7 +631,7 @@ class AiService:
         total = 0
         with tempfile.TemporaryDirectory(prefix="hsf-ai-") as staging:
             target = Path(staging)
-            self._artifacts.restore(reference, target)
+            self._artifacts.restore(reference, target, expected_digest=submission.manifest_digest)
             for entry in submission.files[:_MAX_FILES]:
                 source = target / entry.path
                 try:

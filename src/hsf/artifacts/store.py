@@ -20,9 +20,10 @@ from hsf.artifacts.errors import (
     ArtifactExistsError,
     ArtifactIntegrityError,
     ArtifactMissingError,
+    ArtifactRestoreError,
 )
 from hsf.artifacts.manifest import CONTENT_DIRNAME, StoredManifest, read_manifest
-from hsf.artifacts.snapshot import WorkspaceImage, safe_relative, verify_image
+from hsf.artifacts.snapshot import WorkspaceImage, hash_file, safe_relative, verify_image
 from hsf.domain.submission import SubmissionFile
 
 #: Directory (under the store root) holding published submission artifacts.
@@ -59,12 +60,23 @@ class ArtifactStore(Protocol):
         """Return the stored manifest for ``reference``, or raise if missing."""
         ...
 
-    def verify(self, reference: str) -> bool:
-        """Return whether stored bytes still match the manifest for ``reference``."""
+    def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
+        """Return whether stored bytes still match the manifest for ``reference``.
+
+        When ``expected_digest`` is given, the manifest must also match that
+        identity (the digest recorded on the submission), not merely its own.
+        """
         ...
 
-    def restore(self, reference: str, target_dir: Path) -> tuple[SubmissionFile, ...]:
-        """Copy stored contents into ``target_dir`` and return the restored manifest."""
+    def restore(
+        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    ) -> tuple[SubmissionFile, ...]:
+        """Verify ``reference``, then copy its contents into ``target_dir``.
+
+        Every stored byte is verified against the manifest, and the manifest
+        against ``expected_digest`` when given, before any content is written.
+        The restored directory is published only after complete verification.
+        """
         ...
 
     def remove(self, reference: str) -> None:
@@ -112,28 +124,49 @@ class FileSystemArtifactStore:
     def read_manifest(self, reference: str) -> StoredManifest:
         return read_manifest(self._require(reference))
 
-    def verify(self, reference: str) -> bool:
+    def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
         # Validate the reference first so an unsafe path is rejected (rather than
         # silently reported as unverifiable); only genuine missing/tampered bytes
         # are reported as "not verifiable".
         target = self._locate(reference)
         try:
-            verify_image(target, read_manifest(target))
+            verify_image(target, read_manifest(target), expected_digest=expected_digest)
         except ArtifactIntegrityError:
             return False
         return True
 
-    def restore(self, reference: str, target_dir: Path) -> tuple[SubmissionFile, ...]:
+    def restore(
+        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    ) -> tuple[SubmissionFile, ...]:
+        """Verify ``reference``, then restore its contents into ``target_dir``.
+
+        The manifest is checked against its own file set and, when given, against
+        ``expected_digest``; every stored byte is re-hashed, and any unexpected,
+        symlinked, or unsafe entry is rejected, before a single file is written.
+        Contents are materialized into a fresh sibling directory that replaces
+        ``target_dir`` only after every file is copied and re-verified, so a
+        failure never leaves partially restored output behind.
+        """
         source_root = self._require(reference)
         manifest = read_manifest(source_root)
+        verify_image(source_root, manifest, expected_digest=expected_digest)
         content_dir = source_root / CONTENT_DIRNAME
-        target_dir.mkdir(parents=True, exist_ok=True)
-        for item in manifest.files:
-            relative = safe_relative(item.path)
-            source = content_dir / relative
-            destination = target_dir / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, destination)
+        staging = target_dir.parent / f"{target_dir.name}.restoring-{uuid.uuid4().hex}"
+        try:
+            staging.mkdir(parents=True, exist_ok=False)
+            for item in manifest.files:
+                relative = safe_relative(item.path)
+                destination = staging / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(content_dir / relative, destination)
+                if destination.stat().st_size != item.size_bytes or hash_file(destination) != item.sha256:
+                    raise ArtifactIntegrityError(
+                        f"Restored file {item.path!r} does not match its recorded content hash.", category="content"
+                    )
+            _publish_restored(staging, target_dir)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
         return manifest.files
 
     def remove(self, reference: str) -> None:
@@ -174,6 +207,22 @@ class FileSystemArtifactStore:
 
     def _locate(self, reference: str) -> Path:
         return self._root.joinpath(*safe_relative(reference).parts)
+
+
+def _publish_restored(staging: Path, target_dir: Path) -> None:
+    """Atomically move a fully-verified ``staging`` directory onto ``target_dir``.
+
+    A pre-existing target is replaced only when it is an empty directory; a
+    populated or non-directory target is refused so restore never silently merges
+    with, or deletes, output the caller did not ask us to overwrite.
+    """
+    if target_dir.exists():
+        if target_dir.is_symlink() or not target_dir.is_dir():
+            raise ArtifactRestoreError(f"Refusing to restore into the existing non-directory {target_dir}.")
+        if any(target_dir.iterdir()):
+            raise ArtifactRestoreError(f"Refusing to restore into the non-empty directory {target_dir}.")
+        target_dir.rmdir()
+    os.replace(staging, target_dir)
 
 
 __all__ = [

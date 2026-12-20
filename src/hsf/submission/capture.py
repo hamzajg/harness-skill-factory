@@ -118,22 +118,27 @@ class SubmissionCapture:
         return True
 
     def verify(self, submission: Submission) -> bool:
-        """Return whether ``submission``'s stored bytes match its manifest."""
+        """Return whether ``submission``'s stored bytes match its manifest and identity."""
         if not submission.recoverable or submission.artifact_reference is None:
             return False
-        return self._store.verify(submission.artifact_reference)
+        return self._store.verify(submission.artifact_reference, expected_digest=submission.manifest_digest)
 
     def restore(self, submission: Submission, target_dir: Path) -> tuple[SubmissionFile, ...]:
-        """Copy ``submission``'s stored contents into ``target_dir``.
+        """Copy ``submission``'s verified stored contents into ``target_dir``.
 
-        Raises :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a
-        legacy snapshot that has a manifest but no stored contents.
+        The manifest is checked against the digest recorded on ``submission`` and
+        every stored byte is re-hashed before anything is written, so a consumer
+        never receives tampered content. Raises
+        :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a legacy
+        snapshot that has a manifest but no stored contents.
         """
         if not submission.recoverable or submission.artifact_reference is None:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission.id} has no stored contents and cannot be restored."
             )
-        return self._store.restore(submission.artifact_reference, target_dir)
+        return self._store.restore(
+            submission.artifact_reference, target_dir, expected_digest=submission.manifest_digest
+        )
 
     def _confine(self, workspace: Path) -> Path:
         root = confine_to_root(self._root, workspace)

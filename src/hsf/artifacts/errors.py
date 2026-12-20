@@ -20,11 +20,32 @@ class ArtifactMissingError(ArtifactError):
 
 
 class ArtifactIntegrityError(ArtifactError):
-    """Raised when stored artifact bytes do not match their recorded manifest."""
+    """Raised when stored artifact bytes do not match their recorded manifest.
+
+    ``category`` is a stable, non-sensitive label for diagnostics (for example
+    ``"missing"``, ``"content"``, ``"manifest"``, or ``"extra"``) that never
+    includes learner source. ``expected_digest`` records the identity a consumer
+    required, so a mismatch can be explained without exposing file contents.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        category: str = "integrity",
+        expected_digest: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.category = category
+        self.expected_digest = expected_digest
 
 
 class ArtifactNotRecoverableError(ArtifactError):
     """Raised when a submission has no recoverable artifact contents (legacy)."""
+
+
+class ArtifactRestoreError(ArtifactError):
+    """Raised when verified contents cannot be published into the restore target."""
 
 
 class UnsafeArtifactPathError(ArtifactError):
@@ -37,5 +58,6 @@ __all__ = [
     "ArtifactIntegrityError",
     "ArtifactMissingError",
     "ArtifactNotRecoverableError",
+    "ArtifactRestoreError",
     "UnsafeArtifactPathError",
 ]

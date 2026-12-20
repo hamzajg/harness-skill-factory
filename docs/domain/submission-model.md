@@ -20,6 +20,10 @@ Captured file contents are persisted in an HSF-managed artifact store outside SQ
 
 Capture stages a copy, verifies every byte and hash, then atomically publishes the artifact directory. A published artifact is never overwritten: revision of a challenge produces a new submission and a new artifact. Legacy submissions captured before artifact storage existed have a manifest but no stored contents; they are marked `recoverable: false` and must be labelled as legacy rather than treated as complete snapshots.
 
+## Verified restoration
+
+No consumer — deterministic assessment, AI assessment, or any other — may receive learner submission bytes until the stored artifact has been verified. Restoration re-reads the stored `manifest.json`, checks its recorded digest against the `manifest_digest` on the submission, re-hashes every listed file, and rejects any missing, modified, renamed, or unexpected entry (strict policy: an artifact must contain exactly its manifest and the files it lists), path traversal, symlink, or non-regular file. Only after complete verification are the contents materialized, into a fresh directory published atomically; a failure removes partial output and returns a typed integrity error. Verification is read-only and never repairs a corrupted artifact. Diagnostics carry the submission identity, the expected digest, and a non-sensitive error category, never learner source.
+
 ## Immutability
 
 A later revision creates another submission. It must not update files or metadata belonging to an earlier submission. Reports reference a specific submission ID. Editing the learner workspace after capture does not change a stored snapshot.

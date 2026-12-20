@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 from hsf.artifacts.errors import ArtifactIntegrityError, UnsafeArtifactPathError
-from hsf.artifacts.manifest import CONTENT_DIRNAME, StoredManifest, write_manifest
+from hsf.artifacts.manifest import CONTENT_DIRNAME, MANIFEST_FILENAME, StoredManifest, write_manifest
 from hsf.domain.submission import SubmissionFile, compute_manifest_digest
 from hsf.presentation.renderer import PAGE_FILENAME
 
@@ -163,23 +163,89 @@ def image_workspace(
     return WorkspaceImage(root=staging_root, manifest=manifest)
 
 
-def verify_image(root: Path, manifest: StoredManifest) -> None:
+def verify_image(root: Path, manifest: StoredManifest, *, expected_digest: str | None = None) -> None:
     """Re-check that ``root``'s stored bytes match ``manifest``.
 
-    Raises :class:`ArtifactIntegrityError` on the first missing file, size
-    mismatch, content-hash mismatch, or manifest-digest mismatch.
+    Every listed file is re-hashed, the manifest is checked against its own
+    recorded file set, and — when ``expected_digest`` is given — against the
+    identity a consumer requires (the digest recorded on the submission).
+
+    The check is strict and read-only: it also rejects any directory entry the
+    manifest does not describe, symlinked content, and non-regular files, so a
+    renamed, smuggled, or substituted entry can never pass. Raises
+    :class:`ArtifactIntegrityError` (with a non-sensitive ``category``) or
+    :class:`UnsafeArtifactPathError` on the first violation.
     """
     content_dir = root / CONTENT_DIRNAME
     for item in manifest.files:
         path = content_dir / safe_relative(item.path)
+        if path.is_symlink():
+            raise UnsafeArtifactPathError(f"Artifact file {item.path!r} is a symlink, which is not permitted.")
         if not path.is_file():
-            raise ArtifactIntegrityError(f"Artifact is missing captured file {item.path!r}.")
+            raise ArtifactIntegrityError(f"Artifact is missing captured file {item.path!r}.", category="missing")
         if path.stat().st_size != item.size_bytes:
-            raise ArtifactIntegrityError(f"Artifact file {item.path!r} does not match its recorded size.")
+            raise ArtifactIntegrityError(
+                f"Artifact file {item.path!r} does not match its recorded size.", category="content"
+            )
         if hash_file(path) != item.sha256:
-            raise ArtifactIntegrityError(f"Artifact file {item.path!r} does not match its recorded content hash.")
+            raise ArtifactIntegrityError(
+                f"Artifact file {item.path!r} does not match its recorded content hash.", category="content"
+            )
     if compute_manifest_digest(manifest.files) != manifest.manifest_digest:
-        raise ArtifactIntegrityError("Artifact manifest digest does not match its recorded file set.")
+        raise ArtifactIntegrityError(
+            "Artifact manifest digest does not match its recorded file set.", category="manifest"
+        )
+    if expected_digest is not None and manifest.manifest_digest != expected_digest:
+        raise ArtifactIntegrityError(
+            "Artifact manifest digest does not match the digest recorded for this submission.",
+            category="manifest",
+            expected_digest=expected_digest,
+        )
+    _reject_unexpected_entries(root, manifest)
+
+
+def _reject_unexpected_entries(root: Path, manifest: StoredManifest) -> None:
+    """Reject any entry under ``root`` that ``manifest`` does not describe.
+
+    An immutable submission artifact must contain exactly its manifest and the
+    files it lists, so a stray, renamed, or smuggled entry is a tamper signal
+    rather than something to ignore.
+    """
+    allowed_root = {MANIFEST_FILENAME, CONTENT_DIRNAME}
+    for entry in sorted(root.iterdir()):
+        if entry.name not in allowed_root:
+            raise ArtifactIntegrityError(f"Artifact root has an unexpected entry {entry.name!r}.", category="extra")
+    content_dir = root / CONTENT_DIRNAME
+    if content_dir.is_symlink() or not content_dir.is_dir():
+        raise UnsafeArtifactPathError("Artifact content directory is missing or is not a real directory.")
+
+    allowed_files = {item.path for item in manifest.files}
+    allowed_dirs: set[str] = set()
+    for path in allowed_files:
+        parts = safe_relative(path).parts[:-1]
+        for index in range(len(parts)):
+            allowed_dirs.add("/".join(parts[: index + 1]))
+
+    for current, dirnames, filenames in os.walk(content_dir, followlinks=False):
+        current_path = Path(current)
+        for name in sorted(dirnames):
+            entry = current_path / name
+            relative = entry.relative_to(content_dir).as_posix()
+            if entry.is_symlink():
+                raise UnsafeArtifactPathError(f"Artifact contains a symlinked directory {relative!r}.")
+            if relative not in allowed_dirs:
+                raise ArtifactIntegrityError(
+                    f"Artifact contains an unexpected directory {relative!r}.", category="extra"
+                )
+        for name in sorted(filenames):
+            entry = current_path / name
+            relative = entry.relative_to(content_dir).as_posix()
+            if entry.is_symlink():
+                raise UnsafeArtifactPathError(f"Artifact contains a symlinked file {relative!r}.")
+            if not entry.is_file():
+                raise UnsafeArtifactPathError(f"Artifact contains a non-regular file {relative!r}.")
+            if relative not in allowed_files:
+                raise ArtifactIntegrityError(f"Artifact contains an unexpected file {relative!r}.", category="extra")
 
 
 def _is_excluded_file(name: str, extra_exclusions: Sequence[str]) -> bool:

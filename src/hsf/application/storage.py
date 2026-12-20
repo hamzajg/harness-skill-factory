@@ -96,20 +96,24 @@ class StorageService:
         return submission
 
     def restore(self, submission_id: str, target_dir: Path) -> tuple[SubmissionFile, ...]:
-        """Copy a submission's stored contents into ``target_dir``.
+        """Copy a submission's verified stored contents into ``target_dir``.
 
-        Raises :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a
-        legacy snapshot that has a manifest but no stored contents.
+        The stored manifest and bytes are verified against the digest recorded on
+        the submission before anything is written. Raises
+        :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a legacy
+        snapshot that has a manifest but no stored contents.
         """
         submission = self.get(submission_id)
         if not submission.recoverable or submission.artifact_reference is None:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission_id} predates artifact storage and cannot be restored."
             )
-        return self._store.restore(submission.artifact_reference, target_dir)
+        return self._store.restore(
+            submission.artifact_reference, target_dir, expected_digest=submission.manifest_digest
+        )
 
     def verify(self, submission_id: str) -> bool:
-        """Return whether ``submission_id``'s stored bytes match its manifest.
+        """Return whether ``submission_id``'s stored bytes match its manifest and identity.
 
         Raises :class:`~hsf.artifacts.errors.ArtifactNotRecoverableError` for a
         legacy snapshot, whose contents were never captured.
@@ -119,12 +123,12 @@ class StorageService:
             raise ArtifactNotRecoverableError(
                 f"Submission {submission_id} predates artifact storage and cannot be verified."
             )
-        return self._store.verify(submission.artifact_reference)
+        return self._store.verify(submission.artifact_reference, expected_digest=submission.manifest_digest)
 
 
 def _status(submission: Submission, store: ArtifactStore) -> SubmissionStatus:
     recoverable = submission.recoverable and submission.artifact_reference is not None
-    verified = recoverable and store.verify(_require_reference(submission))
+    verified = recoverable and store.verify(_require_reference(submission), expected_digest=submission.manifest_digest)
     return SubmissionStatus(
         submission_id=submission.id,
         artifact_reference=submission.artifact_reference,

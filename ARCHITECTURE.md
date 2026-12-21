@@ -63,9 +63,9 @@ AI receives the minimum required context for a capability. It does not select th
 The CLI, the MCP server, and the REST service already share the content definitions and application use cases, so any of them can drive the full learner lifecycle.
 
 - **CLI** — the primary local surface for a learner working in a terminal.
-- **MCP** — the AI-tool integration interface. AI coding hosts call HSF's learning-lifecycle tools and read its resources/prompts; it is an adapter, not a second implementation.
+- **MCP** — the AI-tool integration interface. AI coding hosts call HSF's learning-lifecycle tools and read its resources/prompts; it is an adapter, not a second implementation. MCP consent is host-asserted: HSF re-derives its own per-run consent and checks the host's echoed scope for staleness, but it cannot authenticate a human approver; the host is treated as a trusted operator for consent purposes.
 - **REST** — the general application interface, a versioned local HTTP surface (published at `/openapi.json`) that a future browser client, script, or other local tool can consume.
 
 ## Future compatibility
 
-A browser frontend (recorded in ADR-006 as React + TypeScript + Vite + Tailwind) remains future work. When it lands it should consume the same content definitions and application use cases through the REST interface or a library boundary, not a parallel implementation. The local `serve` service is a local security boundary, not a hardened multi-user server; exposing it beyond loopback is an explicit opt-in documented in the README.
+An initial browser frontend slice now exists under `web/` (React + TypeScript + Vite + Tailwind), recorded in ADR-009. It consumes the same content definitions and application use cases through the REST interface (`hsf serve`), not a parallel implementation; running checks, submitting, and AI review remain deferred to later slices. The local `serve` service is a local security boundary, not a hardened multi-user server; exposing it beyond loopback is an explicit opt-in documented in the README.

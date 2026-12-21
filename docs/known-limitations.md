@@ -23,6 +23,13 @@ single-user practice tool.
 - The MCP adapter depends on the optional `mcp` extra. MCP can start challenges
   and run checks only with explicit `confirm=true` and matching consent, but it
   cannot enforce practice modes against a separate host agent.
+- MCP consent is host-asserted: `confirm=true` is supplied by the MCP host, not
+  by a human-in-the-loop channel HSF controls. The echoed consent scope detects
+  staleness (a changed submission, digest, challenge, or rubric) but cannot
+  authenticate that a human approved the action. Treat the MCP host as a trusted
+  operator for consent purposes; stronger approval (for example an out-of-band
+  confirmation) is a possible future enhancement and is not implemented in this
+  release.
 
 ## AI assistance
 
@@ -54,14 +61,16 @@ single-user practice tool.
   3.13 locally. Other Python 3.12+ versions are not tested.
 - Linux and macOS are the primary targets. Windows process-group termination is
   best-effort and not covered by CI.
-- A browser-based frontend is future work; the local REST API is the intended
-  integration surface.
+- An initial browser frontend slice exists under `web/` and is served by
+  `hsf serve` when built; it currently covers path selection, challenge start,
+  and workspace preparation. Running checks, submitting, and AI review remain
+  deferred to later slices, and the frontend build is not yet bundled into the
+  Python wheel.
 
 ## Content and governance
 
 - The bundled catalogues are reviewed sample content for validating the model,
   not a complete curriculum.
-- No license has been selected yet. Add one before publishing or accepting
-  external contributions.
+- This project is licensed under the MIT License (see `LICENSE`).
 - Automatic Git operations, remote execution, cloud sync, accounts, and
   multi-user hosting are out of scope for this release.

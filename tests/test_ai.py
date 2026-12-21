@@ -220,9 +220,7 @@ class _FakeArtifacts:
     def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
         return expected_digest == _SNAPSHOT_DIGEST
 
-    def restore_verified(
-        self, reference: str, target_dir: Path, *, expected_digest: str
-    ) -> tuple[SubmissionFile, ...]:
+    def restore_verified(self, reference: str, target_dir: Path, *, expected_digest: str) -> tuple[SubmissionFile, ...]:
         if expected_digest != _SNAPSHOT_DIGEST:
             raise ArtifactIntegrityError(
                 "Artifact manifest digest does not match the digest recorded for this submission.",
@@ -247,9 +245,7 @@ class _TamperedArtifacts:
     def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
         return False
 
-    def restore_verified(
-        self, reference: str, target_dir: Path, *, expected_digest: str
-    ) -> tuple[SubmissionFile, ...]:
+    def restore_verified(self, reference: str, target_dir: Path, *, expected_digest: str) -> tuple[SubmissionFile, ...]:
         raise ArtifactIntegrityError(
             "Artifact file 'solution.py' does not match its recorded content hash.", category="content"
         )

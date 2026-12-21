@@ -84,9 +84,7 @@ def validate_manifest(manifest: StoredManifest, *, source: Path | str = MANIFEST
     exclusions: set[str] = set()
     for exclusion in manifest.exclusions:
         if not isinstance(exclusion, str) or not exclusion:
-            raise ArtifactIntegrityError(
-                f"Manifest {source} has a malformed exclusion entry.", category="manifest"
-            )
+            raise ArtifactIntegrityError(f"Manifest {source} has a malformed exclusion entry.", category="manifest")
         relative_exclusion = validate_relative_path(exclusion).as_posix()
         if relative_exclusion != exclusion or exclusion in exclusions:
             raise ArtifactIntegrityError(
@@ -175,9 +173,7 @@ class StoredManifest:
         if not isinstance(raw_exclusions, list):
             raise ArtifactIntegrityError(f"Manifest {source} has a malformed exclusion list.", category="manifest")
         if any(not isinstance(item, str) or not item for item in raw_exclusions):
-            raise ArtifactIntegrityError(
-                f"Manifest {source} has a malformed exclusion entry.", category="manifest"
-            )
+            raise ArtifactIntegrityError(f"Manifest {source} has a malformed exclusion entry.", category="manifest")
 
         files = tuple(_parse_file(entry, source=source) for entry in raw_files)
         manifest = cls(
@@ -226,13 +222,9 @@ def _parse_file(entry: object, *, source: Path) -> SubmissionFile:
         raise ArtifactIntegrityError(f"Manifest {source} has a file entry with no path.", category="manifest")
     relative = validate_relative_path(path)
     if not isinstance(size, int) or isinstance(size, bool) or size < 0:
-        raise ArtifactIntegrityError(
-            f"Manifest {source} has a file entry with an invalid size.", category="manifest"
-        )
+        raise ArtifactIntegrityError(f"Manifest {source} has a file entry with an invalid size.", category="manifest")
     if not isinstance(sha, str) or not sha:
-        raise ArtifactIntegrityError(
-            f"Manifest {source} has a file entry with no content hash.", category="manifest"
-        )
+        raise ArtifactIntegrityError(f"Manifest {source} has a file entry with no content hash.", category="manifest")
     validate_digest(sha, field=f"file {path!r} content", source=source)
     return SubmissionFile(path=relative.as_posix(), size_bytes=size, sha256=sha)
 

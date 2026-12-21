@@ -75,9 +75,7 @@ class ArtifactStore(Protocol):
         """
         ...
 
-    def restore_verified(
-        self, reference: str, target_dir: Path, *, expected_digest: str
-    ) -> tuple[SubmissionFile, ...]:
+    def restore_verified(self, reference: str, target_dir: Path, *, expected_digest: str) -> tuple[SubmissionFile, ...]:
         """Verify ``reference`` against ``expected_digest``, then restore it.
 
         ``expected_digest`` is required: the stored manifest must match the
@@ -144,9 +142,7 @@ class FileSystemArtifactStore:
             return False
         return True
 
-    def restore_verified(
-        self, reference: str, target_dir: Path, *, expected_digest: str
-    ) -> tuple[SubmissionFile, ...]:
+    def restore_verified(self, reference: str, target_dir: Path, *, expected_digest: str) -> tuple[SubmissionFile, ...]:
         """Verify ``reference`` against ``expected_digest``, then restore it.
 
         The manifest is checked against its own file set and against the expected

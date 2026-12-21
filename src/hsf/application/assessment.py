@@ -286,9 +286,7 @@ class AssessmentService:
             raise SubmissionNotAssessableError(
                 f"Submission {submission.id!r} has no captured manifest digest and cannot be assessed."
             )
-        verified = self._artifacts.verify(
-            submission.artifact_reference, expected_digest=submission.manifest_digest
-        )
+        verified = self._artifacts.verify(submission.artifact_reference, expected_digest=submission.manifest_digest)
         if not verified:
             raise ArtifactIntegrityError(
                 f"Stored artifact for submission {submission.id!r} failed integrity verification.",

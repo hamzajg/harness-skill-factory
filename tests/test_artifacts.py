@@ -159,9 +159,7 @@ def test_restore_rejects_a_traversal_manifest_path(tmp_path: Path) -> None:
     )
 
     with pytest.raises(UnsafeArtifactPathError):
-        store.restore_verified(
-            submission_reference("sub-x"), tmp_path / "out", expected_digest="d" * 64
-        )
+        store.restore_verified(submission_reference("sub-x"), tmp_path / "out", expected_digest="d" * 64)
 
 
 # -- Store: staging cleanup -------------------------------------------------
@@ -543,12 +541,13 @@ def test_protocol_and_filesystem_restore_signatures_agree() -> None:
 
     protocol_parameters = list(inspect.signature(ArtifactStore.restore_verified).parameters.values())
     concrete_parameters = list(inspect.signature(FileSystemArtifactStore.restore_verified).parameters.values())
-    assert [
-        (item.name, item.kind, item.default, item.annotation) for item in protocol_parameters
-    ] == [(item.name, item.kind, item.default, item.annotation) for item in concrete_parameters]
-    assert inspect.signature(ArtifactStore.restore_verified).return_annotation == inspect.signature(
-        FileSystemArtifactStore.restore_verified
-    ).return_annotation
+    assert [(item.name, item.kind, item.default, item.annotation) for item in protocol_parameters] == [
+        (item.name, item.kind, item.default, item.annotation) for item in concrete_parameters
+    ]
+    assert (
+        inspect.signature(ArtifactStore.restore_verified).return_annotation
+        == inspect.signature(FileSystemArtifactStore.restore_verified).return_annotation
+    )
     expected = inspect.signature(FileSystemArtifactStore.restore_verified).parameters["expected_digest"]
     assert expected.kind is inspect.Parameter.KEYWORD_ONLY
     assert expected.default is inspect.Parameter.empty

@@ -226,9 +226,7 @@ def _inspect_artifact_tree(root: Path, manifest: StoredManifest) -> None:
     except FileNotFoundError as exc:
         raise ArtifactIntegrityError(f"Artifact directory {root} is missing.", category="missing") from exc
     except OSError as exc:
-        raise ArtifactIntegrityError(
-            f"Cannot inspect artifact directory {root}: {exc}.", category="integrity"
-        ) from exc
+        raise ArtifactIntegrityError(f"Cannot inspect artifact directory {root}: {exc}.", category="integrity") from exc
     if stat.S_ISLNK(root_stat.st_mode):
         raise UnsafeArtifactPathError(f"Artifact directory {root} is a symlink, which is not permitted.")
     if not stat.S_ISDIR(root_stat.st_mode):
@@ -239,9 +237,7 @@ def _inspect_artifact_tree(root: Path, manifest: StoredManifest) -> None:
     except FileNotFoundError as exc:
         raise ArtifactIntegrityError(f"Artifact directory {root} is missing.", category="missing") from exc
     except OSError as exc:
-        raise ArtifactIntegrityError(
-            f"Cannot inspect artifact directory {root}: {exc}.", category="integrity"
-        ) from exc
+        raise ArtifactIntegrityError(f"Cannot inspect artifact directory {root}: {exc}.", category="integrity") from exc
     allowed_root = {MANIFEST_FILENAME, CONTENT_DIRNAME}
     root_names: set[str] = set()
     for entry in root_entries:
@@ -255,15 +251,11 @@ def _inspect_artifact_tree(root: Path, manifest: StoredManifest) -> None:
             if not stat.S_ISREG(entry_stat.st_mode):
                 raise UnsafeArtifactPathError(f"Artifact manifest {entry.name!r} is not a regular file.")
         elif not stat.S_ISDIR(entry_stat.st_mode):
-            raise UnsafeArtifactPathError(
-                f"Artifact content entry {entry.name!r} is not a real directory."
-            )
+            raise UnsafeArtifactPathError(f"Artifact content entry {entry.name!r} is not a real directory.")
     if MANIFEST_FILENAME not in root_names:
         raise ArtifactIntegrityError("Artifact is missing its manifest.", category="missing")
     if CONTENT_DIRNAME not in root_names:
-        raise ArtifactIntegrityError(
-            "Artifact content directory is missing.", category="missing"
-        )
+        raise ArtifactIntegrityError("Artifact content directory is missing.", category="missing")
 
     content_dir = root / CONTENT_DIRNAME
     allowed_files = {item.path for item in manifest.files}
@@ -297,16 +289,12 @@ def _inspect_artifact_tree(root: Path, manifest: StoredManifest) -> None:
             if not stat.S_ISREG(entry_stat.st_mode):
                 raise UnsafeArtifactPathError(f"Artifact contains a non-regular file {relative!r}.")
             if relative not in allowed_files:
-                raise ArtifactIntegrityError(
-                    f"Artifact contains an unexpected file {relative!r}.", category="extra"
-                )
+                raise ArtifactIntegrityError(f"Artifact contains an unexpected file {relative!r}.", category="extra")
             present_files.add(relative)
 
     missing = sorted(allowed_files - present_files)
     if missing:
-        raise ArtifactIntegrityError(
-            f"Artifact is missing captured file {missing[0]!r}.", category="missing"
-        )
+        raise ArtifactIntegrityError(f"Artifact is missing captured file {missing[0]!r}.", category="missing")
 
 
 def _lstat_entry(path: Path, display: str) -> os.stat_result:
@@ -329,9 +317,7 @@ def _open_regular_no_follow(path: Path, display: str) -> int:
     except OSError as exc:
         if exc.errno == errno.ELOOP:
             raise UnsafeArtifactPathError(f"Artifact entry {display!r} is a symlink, which is not permitted.") from exc
-        raise ArtifactIntegrityError(
-            f"Cannot read artifact file {display!r}: {exc}.", category="integrity"
-        ) from exc
+        raise ArtifactIntegrityError(f"Cannot read artifact file {display!r}: {exc}.", category="integrity") from exc
 
 
 def _hash_regular_file(path: Path, display: str) -> tuple[int, str]:

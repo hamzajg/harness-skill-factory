@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from functools import cache
-from html import escape as html_escape
+from html import escape
 from itertools import count
 from typing import cast
 
@@ -36,7 +36,6 @@ _LANGUAGE_LABELS: dict[str, str] = {
     "js": "JavaScript",
 }
 
-_TAB_GROUP_COUNTER = count()
 _BLOCK_RE = re.compile(
     r'<pre><code class="language-([A-Za-z0-9_+#-]+)">(.*?)</code></pre>',
     re.S,
@@ -54,12 +53,12 @@ def _language_label(language: str) -> str:
 def _tabbed_code_blocks(html: str) -> str:
     """Turn runs of consecutive fenced code blocks into a tabbed widget."""
 
+    group_ids = count()
+
     def replace_run(match: re.Match[str]) -> str:
         run = match.group(0)
         blocks = list(_BLOCK_RE.finditer(run))
-        if len(blocks) < 2:
-            return run
-        group_id = next(_TAB_GROUP_COUNTER)
+        group_id = next(group_ids)
         parts: list[str] = ['<div class="code-tabs">']
         for index, block in enumerate(blocks):
             language = block.group(1)
@@ -67,7 +66,7 @@ def _tabbed_code_blocks(html: str) -> str:
             tab_id = f"code-tab-{group_id}-{index}"
             checked = " checked" if index == 0 else ""
             parts.append(f'<input type="radio" name="code-tab-{group_id}" id="{tab_id}"{checked}>')
-            parts.append(f'<label for="{tab_id}">{html_escape(_language_label(language))}</label>')
+            parts.append(f'<label for="{tab_id}">{escape(_language_label(language))}</label>')
             parts.append(
                 f'<div class="code-tabs__panel"><pre><code class="language-{language}">{code}</code></pre></div>'
             )

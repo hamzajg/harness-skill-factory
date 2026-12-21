@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -378,7 +379,7 @@ def _manifest_path(store: FileSystemArtifactStore) -> Path:
 
 
 def _manifest_document(store: FileSystemArtifactStore) -> dict[str, object]:
-    return json.loads(_manifest_path(store).read_text(encoding="utf-8"))
+    return cast(dict[str, object], json.loads(_manifest_path(store).read_text(encoding="utf-8")))
 
 
 @pytest.mark.parametrize(
@@ -398,7 +399,7 @@ def test_restore_rejects_unsafe_manifest_path_forms(tmp_path: Path, bad_path: st
     document = _manifest_document(store)
     files = document["files"]
     assert isinstance(files, list)
-    files[0]["path"] = bad_path  # type: ignore[index]
+    files[0]["path"] = bad_path
     _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(UnsafeArtifactPathError):
@@ -414,7 +415,7 @@ def test_restore_rejects_an_invalidly_encoded_manifest_path(tmp_path: Path) -> N
     document = _manifest_document(store)
     files = document["files"]
     assert isinstance(files, list)
-    files[0]["path"] = "bad\ud800name.py"  # type: ignore[index]
+    files[0]["path"] = "bad\ud800name.py"
     _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(UnsafeArtifactPathError):

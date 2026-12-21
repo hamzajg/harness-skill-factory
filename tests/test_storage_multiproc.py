@@ -66,6 +66,7 @@ def test_storage_lock_serializes_across_processes(tmp_path: Path) -> None:
 
 
 def _setup_submission(root: Path, db_path: Path, reference: str) -> None:
+    from hsf.artifacts.snapshot import WorkspaceImage
     from hsf.domain.submission import Submission
 
     db = Database(db_path)
@@ -119,9 +120,7 @@ def _setup_submission(root: Path, db_path: Path, reference: str) -> None:
     write_manifest(staging, manifest)
     store.publish(
         reference,
-        __import__("hsf.artifacts.snapshot", fromlist=["WorkspaceImage"]).WorkspaceImage(
-            root=staging, manifest=manifest
-        ),
+        WorkspaceImage(root=staging, manifest=manifest),
     )
 
 

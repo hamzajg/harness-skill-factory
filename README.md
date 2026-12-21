@@ -151,4 +151,4 @@ review / revise / continue
 
 ## License
 
-No license has been selected in this seed. Choose and add a license before publishing or accepting external contributions. Do not assume that the repository is licensed merely because it is public.
+This project is licensed under the [MIT License](LICENSE).

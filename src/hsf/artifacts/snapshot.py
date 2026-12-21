@@ -134,6 +134,8 @@ def _open_directory_no_follow(path: Path | str, *, dir_fd: int | None = None) ->
     except FileNotFoundError as exc:
         raise NotADirectoryError(f"Workspace directory {path} is missing.") from exc
     except OSError as exc:
+        if exc.errno == errno.ENOTDIR:
+            raise NotADirectoryError(f"Workspace directory {path} is not a directory.") from exc
         if exc.errno == errno.ELOOP:
             raise UnsafeArtifactPathError(f"Workspace entry {path!r} is a symlink, which is not permitted.") from exc
         raise ArtifactIntegrityError(f"Cannot open workspace directory {path!r}: {exc}.", category="integrity") from exc
@@ -220,9 +222,6 @@ def scan_workspace(workspace: Path, *, extra_exclusions: Sequence[str] = ()) -> 
         _scan(root_fd, "")
     finally:
         os.close(root_fd)
-
-    if not Path(workspace).is_dir():
-        raise NotADirectoryError(f"Workspace {workspace} is not a directory.")
 
     return WorkspaceScan(included=tuple(sorted(included)), excluded=tuple(sorted(excluded)))
 

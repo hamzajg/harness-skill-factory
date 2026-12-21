@@ -210,8 +210,8 @@ class PracticeService:
         """
         view = self._progression.active()
         assignment = view.assignment
-        attempt_number = self._submissions.count_for_assignment(assignment.id) + 1
         with storage_lock(self._capture._store.root):
+            attempt_number = self._submissions.count_for_assignment(assignment.id) + 1
             captured = self._capture.capture(
                 assignment=assignment,
                 submission_id=self._new_id(),

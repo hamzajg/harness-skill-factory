@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major reasoning gaps
+    2: Partially correct with important omissions
+    3: Meets the stated expectation
+    4: Correct labels with precise counts and assumptions
+criteria:
+  - id: classifications
+    title: Growth classifications
+    competency_id: operation-counting
+    weight: 0.40
+    expectation: Classifies A as O(1), B as O(n), C as O(n^2) worst case, D as O(log n), and E as O(n).
+  - id: count-justification
+    title: Count justification
+    competency_id: operation-counting
+    weight: 0.30
+    expectation: Relates each label to an operation count, including n(n-1)/2 for Fragment C and the halving count for Fragment D.
+  - id: early-return-note
+    title: Early return reasoning
+    competency_id: control-flow-reading
+    weight: 0.15
+    expectation: Explains that Fragment C can stop early on some inputs but its worst case is still quadratic.
+  - id: assumptions
+    title: Assumptions
+    competency_id: operation-counting
+    weight: 0.15
+    expectation: States that indexing and comparisons are treated as constant-time and that n is the input size.

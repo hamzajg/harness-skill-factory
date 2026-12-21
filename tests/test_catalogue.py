@@ -135,15 +135,48 @@ def test_loads_the_published_catalogue() -> None:
     ]
 
 
-def test_loads_both_published_skills() -> None:
+def test_loads_all_published_skills() -> None:
     catalogue = ContentCatalogue.load(resources.content_root())
 
     assert [skill.id for skill in catalogue.list_skills()] == [
         "computer-science/fundamentals",
+        "programming-languages/code-reading",
         "programming-languages/python-engineering",
+    ]
+    code_reading = [record.challenge.id for record in catalogue.list_challenges("programming-languages/code-reading")]
+    assert code_reading == [
+        "read-code-001",
+        "read-code-002",
+        "read-code-003",
+        "read-code-004",
+        "read-code-005",
     ]
     python = [record.challenge.id for record in catalogue.list_challenges("programming-languages/python-engineering")]
     assert python == ["py-eng-001", "py-eng-002", "py-eng-003", "py-eng-004"]
+
+
+def test_code_reading_path_is_entry_level_and_starts_with_tracing() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    records = catalogue.list_challenges("programming-languages/code-reading")
+    assert all(record.challenge.difficulty == "L1" for record in records)
+    first = records[0]
+    assert first.challenge.title == "Trace Statements One Line at a Time"
+    assert "problem.md" in first.content_files
+    assert "rubric.yaml" in first.content_files
+
+
+def test_code_reading_runner_challenge_declares_canonical_checks() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    record = catalogue.get_challenge("read-code-005")
+    execution = record.challenge.execution
+    assert execution is not None
+    assert execution.mode == "adapter"
+    assert execution.adapter == "python-pytest"
+    assert execution.checks_source == "canonical"
+    assert execution.checks == ("tests/test_solution.py",)
+    assert "tests/test_solution.py" in record.content_files
 
 
 def test_challenge_ids_are_ordered_by_sequence() -> None:

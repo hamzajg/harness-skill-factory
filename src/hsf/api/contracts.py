@@ -18,6 +18,9 @@ from pydantic import BaseModel, ConfigDict
 #: A progression decision a client may record against the active assignment.
 DecisionAction = Literal["continue", "skip", "revisit", "abandon"]
 
+#: A practice mode offered by a skill or challenge.
+PracticeModeValue = Literal["pure-craft", "ai-mentor", "engineering-review"]
+
 #: How completely a review was carried out (mirrors the assessment domain).
 AssessmentStatus = Literal["complete", "partial", "failed", "not_run"]
 
@@ -115,7 +118,48 @@ class SkillDetail(_Dto):
     challenges: tuple[ChallengeSummary, ...] = ()
 
 
+class ChallengeDeliverable(_Dto):
+    """One artifact a challenge asks the learner to produce."""
+
+    id: str
+    description: str
+    required: bool
+    path: str | None = None
+    format: str | None = None
+
+
+class ChallengeDetail(_Dto):
+    """One challenge's full learning contract, without local paths.
+
+    ``problem_html`` is the challenge problem statement rendered as Markdown with
+    raw HTML disabled, so challenge content stays untrusted data.
+    """
+
+    id: str
+    version: str
+    title: str
+    summary: str
+    skill_id: str
+    sequence: int
+    difficulty: str
+    estimated_minutes: int
+    type: str
+    objectives: tuple[str, ...] = ()
+    constraints: tuple[str, ...] = ()
+    deliverables: tuple[ChallengeDeliverable, ...] = ()
+    practice_modes: tuple[str, ...] = ()
+    prerequisites: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    problem_html: str | None = None
+
+
 # -- Path selection and progress ------------------------------------------
+
+
+class PathSelectionRequest(_Dto):
+    """A request to select a skill path as the practising path."""
+
+    skill_id: str
 
 
 class PathResponse(_Dto):
@@ -171,6 +215,12 @@ class DecisionSummary(_Dto):
     reason: str | None = None
 
 
+class AssignmentCreateRequest(_Dto):
+    """A request to resolve the next eligible challenge and pin an assignment."""
+
+    practice_mode: PracticeModeValue | None = None
+
+
 class AssignmentResponse(_Dto):
     """One assignment's state, without any local filesystem path."""
 
@@ -187,6 +237,20 @@ class AssignmentResponse(_Dto):
     submission_count: int
     decisions: tuple[DecisionSummary, ...] = ()
     consent: ConsentScope | None = None
+
+
+class WorkspacePrepareResponse(_Dto):
+    """The outcome of provisioning the active assignment's local workspace.
+
+    It lists only copies of declared assets and never exposes the workspace path.
+    """
+
+    assignment_id: str
+    challenge_id: str
+    prepared: bool = True
+    copied: tuple[str, ...] = ()
+    preserved: tuple[str, ...] = ()
+    message: str
 
 
 # -- Checks ----------------------------------------------------------------
@@ -447,7 +511,10 @@ __all__ = [
     "AssessmentResponse",
     "AssessmentStatus",
     "AssessmentVerdict",
+    "AssignmentCreateRequest",
     "AssignmentResponse",
+    "ChallengeDeliverable",
+    "ChallengeDetail",
     "ChallengeState",
     "ChallengeSummary",
     "CheckOutcome",
@@ -469,6 +536,8 @@ __all__ = [
     "FindingOutcome",
     "HealthResponse",
     "PathResponse",
+    "PathSelectionRequest",
+    "PracticeModeValue",
     "ProgressEntry",
     "ProgressResponse",
     "ScoreOutcome",
@@ -480,4 +549,5 @@ __all__ = [
     "SubmissionRequest",
     "SubmissionResponse",
     "SubmissionSummary",
+    "WorkspacePrepareResponse",
 ]

@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major conceptual gaps
+    2: Partially correct with important omissions
+    3: Meets the stated expectation
+    4: Correct and precise, with clear reasoning at every line
+criteria:
+  - id: values-correct
+    title: Correct values
+    competency_id: statement-tracing
+    weight: 0.45
+    expectation: Every variable value is correct for all four snippets.
+  - id: line-by-line-state
+    title: Line-by-line state
+    competency_id: statement-tracing
+    weight: 0.25
+    expectation: Shows the value after each statement, not only the final values.
+  - id: indexing-and-slicing
+    title: Indexing and slicing
+    competency_id: statement-tracing
+    weight: 0.15
+    expectation: Explains that values[-1] is the last item and that a slice includes the start index and excludes the end index.
+  - id: types-and-reassignment
+    title: Types and reassignment
+    competency_id: statement-tracing
+    weight: 0.15
+    expectation: States the type where it matters and explains that reassignment replaces the old value.

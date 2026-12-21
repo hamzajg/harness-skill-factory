@@ -24,7 +24,7 @@ from hsf.application.errors import (
     PracticeModeNotAllowedError,
 )
 from hsf.application.ports import AssignmentRepository, Catalogue, PathRepository
-from hsf.catalogue.repository import SkillRecord
+from hsf.catalogue.repository import ChallengeRecord, SkillRecord
 from hsf.domain.assignment import Assignment, DecisionAction, ProgressionDecision
 from hsf.domain.models import Challenge, PracticeMode, Skill
 from hsf.domain.primitives import new_id, utc_now
@@ -45,7 +45,7 @@ def _new_assignment_id() -> str:
 
 @dataclass(frozen=True)
 class PathStatus:
-    """A snapshot of the selected path and the learner's progress through it."""
+    """A snapshot of one skill path and the learner's progress through it."""
 
     skill: Skill
     progress: tuple[ChallengeProgress, ...]
@@ -124,6 +124,11 @@ class ProgressionService:
     def path_status(self) -> PathStatus:
         """Report the selected path, per-challenge progress, and any active assignment."""
         record = self._require_selected_path()
+        return self.progress_for(record.skill.id)
+
+    def progress_for(self, skill_id: str) -> PathStatus:
+        """Report per-challenge progress for any skill, selected or not."""
+        record = self._catalogue.get_skill(skill_id)
         assignments = self._assignments.list_for_skill(self._profile_id, record.skill.id)
         challenges = [item.challenge for item in self._catalogue.list_challenges(record.skill.id)]
         progress = build_progress(record.skill, challenges, assignments)
@@ -155,10 +160,29 @@ class ProgressionService:
             )
 
         content = self._catalogue.get_challenge(eligible.challenge.id)
-        mode = self._select_practice_mode(content.challenge, record.skill, practice_mode)
-        assignment = self._create_assignment(content.challenge, record.skill, mode, content.content_digest)
-        self._assignments.add(assignment)
-        return AssignmentView(assignment=assignment, challenge=content.challenge, created=True)
+        return self._assign(content, record.skill, practice_mode)
+
+    def start_challenge(self, challenge_id: str, *, practice_mode: PracticeMode | None = None) -> AssignmentView:
+        """Start one specific challenge directly, bypassing ordered eligibility.
+
+        This is an explicit learner choice for practising a single challenge. The
+        challenge's skill becomes the selected path so the rest of the lifecycle
+        stays scoped to it. If the same challenge already has the active
+        assignment it is reused. If another challenge is active for that skill,
+        its status is left unchanged and the new assignment becomes the active
+        one because it is the most recent open assignment.
+        """
+        content = self._catalogue.get_challenge(challenge_id)
+        challenge = content.challenge
+        record = self._catalogue.get_skill(challenge.skill_id)
+        self._paths.set_selected_skill(record.skill.id)
+
+        assignments = self._assignments.list_for_skill(self._profile_id, record.skill.id)
+        active = active_assignment(assignments)
+        if active is not None and active.challenge_id == challenge_id:
+            return self._view(active)
+
+        return self._assign(content, record.skill, practice_mode)
 
     def active(self) -> AssignmentView:
         """Return the active assignment and its challenge, or raise if none exists."""
@@ -222,6 +246,12 @@ class ProgressionService:
     def _view(self, assignment: Assignment) -> AssignmentView:
         content = self._catalogue.get_challenge(assignment.challenge_id)
         return AssignmentView(assignment=assignment, challenge=content.challenge)
+
+    def _assign(self, content: ChallengeRecord, skill: Skill, practice_mode: PracticeMode | None) -> AssignmentView:
+        mode = self._select_practice_mode(content.challenge, skill, practice_mode)
+        assignment = self._create_assignment(content.challenge, skill, mode, content.content_digest)
+        self._assignments.add(assignment)
+        return AssignmentView(assignment=assignment, challenge=content.challenge, created=True)
 
     def _select_practice_mode(self, challenge: Challenge, skill: Skill, requested: PracticeMode | None) -> PracticeMode:
         available = challenge.practice_modes or skill.practice_modes

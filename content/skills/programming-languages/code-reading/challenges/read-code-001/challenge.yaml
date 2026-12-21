@@ -1,0 +1,45 @@
+id: read-code-001
+version: 1.0.0
+title: Trace Statements One Line at a Time
+summary: Read four short snippets in Python, Java, C#, and JavaScript and record the value of each variable after every statement.
+skill_id: programming-languages/code-reading
+sequence: 1
+difficulty: L1
+estimated_minutes: 15
+type: analysis
+objectives:
+  - State the value of each variable after every executed statement.
+  - Distinguish reassignment from creating a new value.
+  - Read indexing, negative indexing, slicing, and string methods correctly.
+competencies:
+  - id: statement-tracing
+    dimensions: [knowledge, application]
+prerequisites: []
+constraints:
+  - Do not run the snippets to fill in the table; reason by hand first.
+  - Write each value with its type in the language you trace where it matters (for example, 14 or "ada").
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: trace
+    description: Complete trace.md with a line-by-line value table and final values for each snippet.
+    required: true
+    path: trace.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, java, csharp, javascript, tracing, variables, slicing]

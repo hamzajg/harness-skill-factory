@@ -12,6 +12,7 @@ from typing import Annotated
 
 import typer
 
+from hsf import resources
 from hsf.api.binding import DEFAULT_SERVE_HOST, DEFAULT_SERVE_PORT, is_loopback_host
 from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_RUNTIME_UNAVAILABLE, fail
 from hsf.cli.session import open_runtime
@@ -54,6 +55,8 @@ def serve(
     typer.echo(f"Serving the HSF local API at {url}")
     typer.echo(f"  Interactive docs: {url}/docs")
     typer.echo(f"  OpenAPI document: {url}/openapi.json")
+    if (resources.web_root() / "index.html").is_file():
+        typer.echo(f"  Web UI:           {url}/")
     if is_loopback_host(host):
         typer.echo("  Binding is local-only; reads are open and writes require the bearer token below.")
         typer.echo(f"  Bearer token (write requests): {token}")

@@ -48,6 +48,15 @@ ul { padding-left: 1.25rem; }
 pre { background: #f6f7f9; color: #111827; padding: 0.75rem 1rem; border-radius: 0.5rem; overflow-x: auto; }
 code { background: #eef0f3; color: #111827; padding: 0.1rem 0.3rem; border-radius: 0.25rem; }
 pre code { background: none; padding: 0; }
+.code-tabs { margin: 1rem 0; }
+.code-tabs input { display: none; }
+.code-tabs label { display: inline-block; margin-right: 0.35rem; padding: 0.25rem 0.7rem;
+  border: 1px solid #d1d5db; border-bottom: none; border-radius: 0.4rem 0.4rem 0 0;
+  background: #eef0f3; color: #374151; cursor: pointer; font-size: 0.85rem; }
+.code-tabs input:checked + label { background: #f6f7f9; color: #111827; font-weight: 600; }
+.code-tabs__panel { display: none; }
+.code-tabs input:checked + label + .code-tabs__panel { display: block; }
+.code-tabs__panel pre { margin-top: 0; border-radius: 0 0.4rem 0.4rem 0.4rem; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
 th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 details { margin: 0.5rem 0; }

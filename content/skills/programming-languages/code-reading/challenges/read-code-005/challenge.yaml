@@ -1,0 +1,64 @@
+id: read-code-005
+version: 1.0.0
+title: Translate a Trace into Code
+summary: Implement three small functions that follow described traces, and verify them with the provided tests.
+skill_id: programming-languages/code-reading
+sequence: 5
+difficulty: L1
+estimated_minutes: 25
+type: code
+objectives:
+  - Implement a loop that stops before the first negative value.
+  - Implement a halving loop that counts its own steps.
+  - Implement a duplicate check that does not mutate the input.
+  - Explain each trace in plain words.
+competencies:
+  - id: statement-tracing
+    dimensions: [knowledge, implementation, application]
+  - id: control-flow-reading
+    dimensions: [knowledge, implementation, application]
+prerequisites: [read-code-002]
+constraints:
+  - Preserve the function names and signatures in starter/solution.py.
+  - Do not mutate the input list.
+  - Do not change the tests.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Implement all three functions in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain the trace of each function in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [code-reading-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, tracing, loops, unit-testing]

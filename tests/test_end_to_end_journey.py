@@ -24,6 +24,7 @@ runner = CliRunner()
 
 SKILL_ID = "computer-science/fundamentals"
 SECOND_SKILL_ID = "programming-languages/python-engineering"
+CODE_READING_SKILL_ID = "programming-languages/code-reading"
 SOLUTION = (
     "def linear_search(values: list[int], target: int) -> int:\n"
     "    for index, value in enumerate(values):\n"
@@ -61,7 +62,19 @@ def test_full_deterministic_learner_journey(tmp_path: Path) -> None:
     assert (tmp_path / "home" / "hsf.db").is_file()
 
     skills = _json(["skills", "list"])
-    assert {skill["id"] for skill in skills} == {SKILL_ID, SECOND_SKILL_ID}
+    assert {skill["id"] for skill in skills} == {
+        SKILL_ID,
+        SECOND_SKILL_ID,
+        CODE_READING_SKILL_ID,
+    }
+    code_reading = _json(["skills", "show", CODE_READING_SKILL_ID])
+    assert [challenge["id"] for challenge in code_reading["challenges"]] == [
+        "read-code-001",
+        "read-code-002",
+        "read-code-003",
+        "read-code-004",
+        "read-code-005",
+    ]
     shown = _json(["skills", "show", SECOND_SKILL_ID])
     assert [challenge["id"] for challenge in shown["challenges"]] == [
         "py-eng-001",

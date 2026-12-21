@@ -200,7 +200,7 @@ def test_list_skills_returns_structured_summaries() -> None:
     assert [block.type for block in result.content] == ["text"]
     structured = result.structured_content
     assert structured is not None
-    assert structured["total"] == 2
+    assert structured["total"] == 3
     item = structured["items"][0]
     assert item["id"] == SKILL_ID
     assert item["challenge_count"] == 6
@@ -315,7 +315,7 @@ def test_start_challenge_bootstraps_without_any_cli_command() -> None:
 
     async def script(client: Client) -> Any:
         skills = await client.call_tool("hsf_list_skills", {})
-        assert skills.structured_content["total"] == 2
+        assert skills.structured_content["total"] == 3
         await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
         return await client.call_tool("hsf_start_challenge", {})
 

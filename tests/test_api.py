@@ -51,9 +51,13 @@ EXPECTED_PATHS = {
     "/api/v1/health",
     "/api/v1/skills",
     "/api/v1/skills/{skill_id}",
+    "/api/v1/challenges/{challenge_id}",
+    "/api/v1/challenges/{challenge_id}/start",
     "/api/v1/paths/current",
+    "/api/v1/assignments",
     "/api/v1/assignments/current",
     "/api/v1/assignments/{assignment_id}",
+    "/api/v1/assignments/{assignment_id}/workspace",
     "/api/v1/assignments/{assignment_id}/checks",
     "/api/v1/assignments/{assignment_id}/submissions",
     "/api/v1/submissions/{submission_id}",
@@ -94,8 +98,8 @@ def _runtime() -> Runtime:
     return Runtime(load_settings())
 
 
-def _client(runtime: Runtime, *, base_url: str = BASE_URL) -> TestClient:
-    app = create_app(runtime, token=TOKEN, host=_BIND[0], port=_BIND[1])
+def _client(runtime: Runtime, *, base_url: str = BASE_URL, web_root: Path | None = None) -> TestClient:
+    app = create_app(runtime, token=TOKEN, host=_BIND[0], port=_BIND[1], web_root=web_root)
     return TestClient(app, base_url=base_url)
 
 
@@ -199,7 +203,7 @@ def test_health_reports_a_stable_shape() -> None:
 def test_list_skills_returns_structured_summaries() -> None:
     client = _client(_runtime())
     body = client.get("/api/v1/skills").json()
-    assert body["total"] == 2
+    assert body["total"] == 3
     item = body["items"][0]
     assert item["id"] == SKILL_ID
     assert item["challenge_count"] == 6
@@ -725,9 +729,12 @@ def test_responses_never_leak_workspace_paths_or_the_token(monkeypatch: pytest.M
     responses = (
         client.get("/api/v1/health"),
         client.get("/api/v1/skills"),
+        client.get(f"/api/v1/challenges/{SECOND}"),
         client.get("/api/v1/assignments/current"),
         client.get(f"/api/v1/assignments/{active}"),
         client.get("/api/v1/progress"),
+        client.post("/api/v1/assignments", json={}, headers=AUTH),
+        client.post(f"/api/v1/assignments/{active}/workspace", json={}, headers=AUTH),
         client.post(f"/api/v1/assignments/{active}/checks", json={"confirm": True}, headers=AUTH),
         client.post(f"/api/v1/assignments/{active}/submissions", json={"confirm": True}, headers=AUTH),
         client.get("/openapi.json"),

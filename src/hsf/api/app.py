@@ -28,18 +28,23 @@ optional ``hsf[serve]`` dependency adds nothing to ordinary command startup
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Final
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from hsf import __version__
+from hsf import __version__, resources
 from hsf.api.binding import DEFAULT_SERVE_HOST, DEFAULT_SERVE_PORT
 from hsf.api.contracts import (
     AssessmentDetail,
     AssessmentResponse,
+    AssignmentCreateRequest,
     AssignmentResponse,
+    ChallengeDeliverable,
+    ChallengeDetail,
     ChallengeSummary,
     CheckOutcome,
     CheckRunRequest,
@@ -55,6 +60,7 @@ from hsf.api.contracts import (
     FindingOutcome,
     HealthResponse,
     PathResponse,
+    PathSelectionRequest,
     ProgressEntry,
     ProgressResponse,
     ScoreOutcome,
@@ -66,6 +72,7 @@ from hsf.api.contracts import (
     SubmissionRequest,
     SubmissionResponse,
     SubmissionSummary,
+    WorkspacePrepareResponse,
 )
 from hsf.api.errors import ApiError, translate
 from hsf.api.security import (
@@ -85,6 +92,7 @@ from hsf.domain.assessment import Assessment, AssessmentFinding, CompetencyResul
 from hsf.domain.assignment import Assignment
 from hsf.domain.models import Challenge, Skill
 from hsf.domain.submission import CheckEvidence, Submission
+from hsf.presentation.renderer import render_problem_html
 from hsf.runner.errors import ChecksNotDeclaredError, RunnerError
 from hsf.runner.service import ExecutionConsent
 from hsf.runtime import Runtime
@@ -130,12 +138,17 @@ def create_app(
     token: str,
     host: str = DEFAULT_SERVE_HOST,
     port: int = DEFAULT_SERVE_PORT,
+    web_root: Path | None = None,
 ) -> FastAPI:
     """Build the HSF REST application bound to ``runtime``.
 
     ``host`` and ``port`` describe where the service will listen; they are used
     to derive the permitted origin set. ``token`` is the local bearer token that
     authorizes state-changing requests. Building the app never mutates progress.
+
+    When a built web UI directory is available (``web_root`` or
+    :func:`hsf.resources.web_root`), it is served from the same origin as the
+    API so browser write requests satisfy the local-origin guard without CORS.
     """
     app = FastAPI(
         title="Harness Skill Factory local API",
@@ -149,6 +162,7 @@ def create_app(
     install_security(app, policy=OriginPolicy.for_bind(host, port), token=token)
     _register_error_handlers(app)
     _register_routes(app, runtime)
+    _register_web(app, web_root if web_root is not None else resources.web_root())
     return app
 
 
@@ -223,6 +237,11 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         challenges = runtime.catalogue.list_challenges(skill_id)
         return _skill_detail(record.skill, challenges)
 
+    @app.get("/api/v1/challenges/{challenge_id}", response_model=ChallengeDetail, tags=["catalogue"])
+    def get_challenge(challenge_id: str) -> ChallengeDetail:
+        """Return one challenge's full learning contract and rendered problem."""
+        return _challenge_detail(runtime.catalogue.get_challenge(challenge_id))
+
     @app.get("/api/v1/paths/current", response_model=PathResponse, tags=["progression"])
     def current_path() -> PathResponse:
         """Return the skill path the learner has selected."""
@@ -231,6 +250,27 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
             raise NoSelectedPathError("No skill path is selected. Choose one with 'hsf path use <skill-id>'.")
         return PathResponse(skill=_skill_summary(record.skill))
 
+    @app.post("/api/v1/paths/current", response_model=PathResponse, tags=["progression"])
+    def select_path(request: PathSelectionRequest) -> PathResponse:
+        """Select a skill path without creating an assignment."""
+        record = runtime.progression_service().use_path(request.skill_id)
+        return PathResponse(skill=_skill_summary(record.skill))
+
+    @app.post(
+        "/api/v1/challenges/{challenge_id}/start",
+        response_model=AssignmentResponse,
+        tags=["assignments"],
+    )
+    def start_challenge(challenge_id: str, request: AssignmentCreateRequest) -> AssignmentResponse:
+        """Start one specific challenge directly, bypassing ordered eligibility.
+
+        The challenge's skill becomes the selected path. An active assignment for
+        the same challenge is reused. Any other past assignment keeps its status;
+        the new assignment becomes the active one.
+        """
+        view = runtime.progression_service().start_challenge(challenge_id, practice_mode=request.practice_mode)
+        return _assignment_response(runtime, view, consent=_consent_or_none(runtime.practice_service()))
+
     @app.get("/api/v1/assignments/current", response_model=AssignmentResponse, tags=["assignments"])
     def current_assignment() -> AssignmentResponse:
         """Return the active assignment, its status, and its consent scope."""
@@ -238,11 +278,43 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         view = service.active()
         return _assignment_response(runtime, view, consent=_consent_or_none(service))
 
+    @app.post("/api/v1/assignments", response_model=AssignmentResponse, tags=["assignments"])
+    def create_assignment(request: AssignmentCreateRequest) -> AssignmentResponse:
+        """Resolve the next eligible challenge and return the active assignment.
+
+        The progression engine picks the challenge deterministically. When an
+        assignment is already active it is returned instead of creating another.
+        """
+        view = runtime.progression_service().next_challenge(practice_mode=request.practice_mode)
+        return _assignment_response(runtime, view, consent=_consent_or_none(runtime.practice_service()))
+
     @app.get("/api/v1/assignments/{assignment_id}", response_model=AssignmentResponse, tags=["assignments"])
     def get_assignment(assignment_id: str) -> AssignmentResponse:
         """Return one recorded assignment by id, whether or not it is active."""
         view = runtime.progression_service().assignment(assignment_id)
         return _assignment_response(runtime, view, consent=_active_consent(runtime, assignment_id))
+
+    @app.post(
+        "/api/v1/assignments/{assignment_id}/workspace",
+        response_model=WorkspacePrepareResponse,
+        tags=["workspace"],
+    )
+    def prepare_workspace(assignment_id: str) -> WorkspacePrepareResponse:
+        """Provision the active assignment's workspace and render its local page."""
+        progression = runtime.progression_service()
+        progression.assignment(assignment_id)
+        _require_active(progression.active().assignment.id, assignment_id)
+        prepared = runtime.workspace_service().prepare()
+        return WorkspacePrepareResponse(
+            assignment_id=prepared.assignment_id,
+            challenge_id=prepared.challenge_id,
+            copied=prepared.copied,
+            preserved=prepared.preserved,
+            message=(
+                "Workspace ready. Edit the starter files in your local workspace with your editor; "
+                "existing edits are never overwritten."
+            ),
+        )
 
     @app.post("/api/v1/assignments/{assignment_id}/checks", response_model=CheckRunResponse, tags=["checks"])
     def run_checks(assignment_id: str, request: CheckRunRequest) -> CheckRunResponse:
@@ -366,9 +438,50 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         return _decision_response(progression.advance(request.action, reason=request.reason))
 
     @app.get("/api/v1/progress", response_model=ProgressResponse, tags=["progression"])
-    def progress() -> ProgressResponse:
-        """Return per-challenge progress for the selected path and its active assignment."""
-        return _progress_response(runtime.progression_service().path_status())
+    def progress(skill_id: str | None = None) -> ProgressResponse:
+        """Return per-challenge progress for one skill and its active assignment.
+
+        Defaults to the selected path when ``skill_id`` is omitted. Passing a
+        ``skill_id`` reports that skill's progress without changing the selected
+        path, so a skill page can show challenge status before selection.
+        """
+        service = runtime.progression_service()
+        status = service.path_status() if skill_id is None else service.progress_for(skill_id)
+        return _progress_response(status)
+
+
+def _register_web(app: FastAPI, web_root: Path | None) -> None:
+    """Serve the built web UI (if present) from the same origin as the API.
+
+    API and documentation routes are registered first, so this catch-all only
+    handles unmatched paths. Unknown API paths still return the JSON error
+    envelope, unknown asset paths fall back to ``index.html`` for client-side
+    routes, and path traversal outside ``web_root`` is rejected.
+    """
+    if web_root is None or not web_root.is_dir():
+        return
+    root = web_root.resolve()
+    index = root / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    def web_index() -> Response:
+        if not index.is_file():
+            raise StarletteHTTPException(status_code=404, detail="The web UI is not built.")
+        return FileResponse(index)
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def web_asset(full_path: str) -> Response:
+        first = full_path.split("/", 1)[0]
+        if first in {"api", "docs", "openapi.json", "redoc"}:
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        candidate = (root / full_path).resolve()
+        if not candidate.is_relative_to(root):
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        if candidate.is_file():
+            return FileResponse(candidate)
+        if index.is_file():
+            return FileResponse(index)
+        raise StarletteHTTPException(status_code=404, detail="Not Found")
 
 
 def _require_active(active_assignment_id: str, requested_assignment_id: str) -> None:
@@ -403,6 +516,37 @@ def _challenge_summary(challenge: Challenge) -> ChallengeSummary:
         sequence=challenge.sequence,
         difficulty=challenge.difficulty,
         estimated_minutes=challenge.estimated_minutes,
+    )
+
+
+def _challenge_detail(record: ChallengeRecord) -> ChallengeDetail:
+    challenge = record.challenge
+    return ChallengeDetail(
+        id=challenge.id,
+        version=challenge.version,
+        title=challenge.title,
+        summary=challenge.summary,
+        skill_id=challenge.skill_id,
+        sequence=challenge.sequence,
+        difficulty=challenge.difficulty,
+        estimated_minutes=challenge.estimated_minutes,
+        type=challenge.type,
+        objectives=challenge.objectives,
+        constraints=challenge.constraints,
+        deliverables=tuple(
+            ChallengeDeliverable(
+                id=item.id,
+                description=item.description,
+                required=item.required,
+                path=item.path,
+                format=item.format,
+            )
+            for item in challenge.deliverables
+        ),
+        practice_modes=challenge.practice_modes,
+        prerequisites=challenge.prerequisites,
+        tags=challenge.tags,
+        problem_html=render_problem_html(record),
     )
 
 

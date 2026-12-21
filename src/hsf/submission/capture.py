@@ -26,7 +26,7 @@ from hsf.artifacts.snapshot import (
     image_workspace,
     scan_workspace,
 )
-from hsf.artifacts.store import ArtifactStore, submission_reference
+from hsf.artifacts.store import ArtifactStore, storage_lock, submission_reference
 from hsf.domain.assignment import Assignment
 from hsf.domain.submission import Submission, SubmissionFile
 from hsf.workspace.paths import confine_to_root
@@ -82,13 +82,14 @@ class SubmissionCapture:
         """
         workspace = self._confine(Path(assignment.workspace))
         reference = submission_reference(submission_id)
-        staging = self._store.create_staging()
-        try:
-            image = image_workspace(workspace, staging, extra_exclusions=self._extra_exclusions)
-            self._store.publish(reference, image)
-        except BaseException:
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
+        with storage_lock(self._store.root):
+            staging = self._store.create_staging()
+            try:
+                image = image_workspace(workspace, staging, extra_exclusions=self._extra_exclusions)
+                self._store.publish(reference, image)
+            except BaseException:
+                shutil.rmtree(staging, ignore_errors=True)
+                raise
 
         return Submission(
             id=submission_id,

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from hsf.application.ports import SubmissionRepository
 from hsf.artifacts.errors import ArtifactIntegrityError, ArtifactMissingError, ArtifactNotRecoverableError
-from hsf.artifacts.store import ArtifactStore
+from hsf.artifacts.store import ArtifactStore, storage_lock
 from hsf.domain.submission import Submission, SubmissionFile
 
 
@@ -65,28 +65,32 @@ class StorageService:
 
     def status(self) -> StorageReport:
         """Report the state of every submission and any orphaned artifacts. Never mutates."""
-        persisted = self._submissions.list_all()
-        referenced = {item.artifact_reference for item in persisted if item.artifact_reference is not None}
-        statuses = tuple(_status(item, self._store) for item in persisted)
-        orphaned = tuple(reference for reference in self._store.references() if reference not in referenced)
-        return StorageReport(submissions=statuses, orphaned_artifacts=orphaned)
+        with storage_lock(self._store.root):
+            persisted = self._submissions.list_all()
+            referenced = {item.artifact_reference for item in persisted if item.artifact_reference is not None}
+            statuses = tuple(_status(item, self._store) for item in persisted)
+            orphaned = tuple(reference for reference in self._store.references() if reference not in referenced)
+            return StorageReport(submissions=statuses, orphaned_artifacts=orphaned)
 
     def prune(self) -> StorageReport:
         """Remove orphaned artifacts and abandoned staging directories.
 
         A reference is orphaned only when no persisted submission names it, so a
-        snapshot the learner still has is never removed.
+        snapshot the learner still has is never removed. The whole scan-and-remove
+        runs under the process-shared storage lock, so a concurrent publish or
+        reader can never have its artifact removed mid-flight.
         """
-        report = self.status()
-        for reference in report.orphaned_artifacts:
-            self._store.remove(reference)
-        staging = self._store.discard_staging()
-        return StorageReport(
-            submissions=report.submissions,
-            orphaned_artifacts=report.orphaned_artifacts,
-            pruned_artifacts=report.orphaned_artifacts,
-            pruned_staging=staging,
-        )
+        with storage_lock(self._store.root):
+            report = self.status()
+            for reference in report.orphaned_artifacts:
+                self._store.remove(reference)
+            staging = self._store.discard_staging()
+            return StorageReport(
+                submissions=report.submissions,
+                orphaned_artifacts=report.orphaned_artifacts,
+                pruned_artifacts=report.orphaned_artifacts,
+                pruned_staging=staging,
+            )
 
     def get(self, submission_id: str) -> Submission:
         """Return the persisted submission ``submission_id`` or raise if unknown."""

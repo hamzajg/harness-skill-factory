@@ -16,6 +16,7 @@ from pathlib import Path
 from hsf.application.errors import SubmissionNotFoundError
 from hsf.application.ports import CheckEvaluator, SubmissionRecorder, SubmissionRepository
 from hsf.application.service import AssignmentView, ProgressionService
+from hsf.artifacts.store import storage_lock
 from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence, Submission
 from hsf.runner.errors import ChecksNotDeclaredError
@@ -210,33 +211,34 @@ class PracticeService:
         view = self._progression.active()
         assignment = view.assignment
         attempt_number = self._submissions.count_for_assignment(assignment.id) + 1
-        captured = self._capture.capture(
-            assignment=assignment,
-            submission_id=self._new_id(),
-            attempt_number=attempt_number,
-            submitted_at=self._clock(),
-        )
-        manifest_digest = captured.manifest_digest
-        # ``capture`` always records a manifest digest for a published snapshot;
-        # this narrows the optional field for the evidence lookup and the type checker.
-        assert manifest_digest is not None
-        evidence = self._submissions.latest_evidence(assignment.id, workspace_digest=manifest_digest)
-        submission = captured.model_copy(update={"check_evidence_ids": tuple(item.id for item in evidence)})
-        try:
-            self._recorder.record(submission, updated_at=self._clock())
-        except BaseException:
-            # The atomic write either committed both rows or none. Only remove the
-            # artifact when we can confirm no row references it; if the database
-            # cannot be queried either, preserve the original error and leave the
-            # artifact for ``hsf storage prune`` rather than risking a dangling row.
+        with storage_lock(self._capture._store.root):
+            captured = self._capture.capture(
+                assignment=assignment,
+                submission_id=self._new_id(),
+                attempt_number=attempt_number,
+                submitted_at=self._clock(),
+            )
+            manifest_digest = captured.manifest_digest
+            # ``capture`` always records a manifest digest for a published snapshot;
+            # this narrows the optional field for the evidence lookup and the type checker.
+            assert manifest_digest is not None
+            evidence = self._submissions.latest_evidence(assignment.id, workspace_digest=manifest_digest)
+            submission = captured.model_copy(update={"check_evidence_ids": tuple(item.id for item in evidence)})
             try:
-                recorded = self._submissions.get(submission.id)
-            except Exception:
-                recorded = submission
-            if recorded is None:
-                self._capture.discard(submission)
-            raise
-        return SubmissionResult(submission=submission, evidence=evidence)
+                self._recorder.record(submission, updated_at=self._clock())
+            except BaseException:
+                # The atomic write either committed both rows or none. Only remove the
+                # artifact when we can confirm no row references it; if the database
+                # cannot be queried either, preserve the original error and leave the
+                # artifact for ``hsf storage prune`` rather than risking a dangling row.
+                try:
+                    recorded = self._submissions.get(submission.id)
+                except Exception:
+                    recorded = submission
+                if recorded is None:
+                    self._capture.discard(submission)
+                raise
+            return SubmissionResult(submission=submission, evidence=evidence)
 
 
 __all__ = [

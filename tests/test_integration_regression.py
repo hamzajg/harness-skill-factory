@@ -5,12 +5,9 @@ composition root (:class:`hsf.runtime.Runtime`), CLI, MCP SDK adapter, and
 FastAPI REST service together against isolated temporary homes. They verify:
 
 1. **Artifact integrity** — tampering with stored bytes after submission makes
-   storage verification/restore, AI preparation (``review``/``assess``/``package``),
-   and MCP ``hsf_get_assessment_package`` fail closed without returning unverified
-   bytes. (Note: :class:`hsf.application.assessment.AssessmentService` scores from
-   recorded check evidence bound by ``manifest_digest`` rather than restoring
-   artifact bytes; its fail-closed behaviour on missing ``manifest_digest`` is
-   also asserted here.)
+   storage verification/restore, deterministic and AI assessment
+   (``review``/``assess``/``package``), and MCP ``hsf_get_assessment_package``
+   fail closed with a typed integrity error without returning unverified bytes.
 2. **Host-managed assessment consent** — metadata-only scope retrieval leaks no
    source bytes, missing or altered consent scopes are rejected across every
    bound field, exact echoed consent succeeds, and a new submission or changed
@@ -68,6 +65,9 @@ SKILL_ID = support.REAL_SKILL_ID
 FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
+FOURTH = support.REAL_FOURTH_CHALLENGE
+FIFTH = support.REAL_FIFTH_CHALLENGE
+SIXTH = support.REAL_SIXTH_CHALLENGE
 
 SOLUTION = (
     "def linear_search(values: list[int], target: int) -> int:\n"
@@ -203,8 +203,13 @@ def test_tampered_artifact_fails_closed_across_storage_ai_and_mcp(tmp_path: Path
     assert mcp_result.is_error is True
     assert "TAMPERED_SENTINEL" not in json.dumps(mcp_result.content[0].text)
 
-    # AssessmentService scores from recorded evidence rather than restoring artifact bytes,
-    # and still fails closed when a submission lacks its manifest_digest identity.
+    # Deterministic assessment verifies the immutable artifact before recording a
+    # verdict, so tampered bytes fail closed with no assessment appended.
+    with pytest.raises(ArtifactIntegrityError):
+        runtime.assessment_service().review(submission_id)
+    assert runtime.assessment_service().history_for_submission(submission_id) == ()
+
+    # A submission whose recorded manifest identity is missing is also refused.
     with closing(sqlite3.connect(runtime.database.path)) as connection:
         connection.execute("UPDATE submissions SET manifest_digest = NULL WHERE id = ?", (submission_id,))
         connection.commit()
@@ -402,9 +407,7 @@ def test_mcp_bootstrap_lifecycle_idempotency_and_edge_cases() -> None:
         retried = await client.call_tool("hsf_start_challenge", {})
         history_after_retry = len(runtime.progression_service().history())
 
-        cont_1 = await client.call_tool("hsf_continue", {})
-        cont_2 = await client.call_tool("hsf_continue", {})
-        cont_3 = await client.call_tool("hsf_continue", {})
+        contours = [await client.call_tool("hsf_continue", {}) for _ in range(6)]
         after_exhaust = await client.call_tool("hsf_start_challenge", {})
         return {
             "no_path_assignment": no_path_assignment,
@@ -416,9 +419,7 @@ def test_mcp_bootstrap_lifecycle_idempotency_and_edge_cases() -> None:
             "started": started,
             "retried": retried,
             "history_after_retry": history_after_retry,
-            "cont_1": cont_1,
-            "cont_2": cont_2,
-            "cont_3": cont_3,
+            "contours": contours,
             "after_exhaust": after_exhaust,
         }
 
@@ -439,12 +440,19 @@ def test_mcp_bootstrap_lifecycle_idempotency_and_edge_cases() -> None:
     assert retried["created"] is False
     assert retried["assignment_id"] == started["assignment_id"]
     assert out["history_after_retry"] == 1
-    assert len(runtime.progression_service().history()) == 3
+    assert len(runtime.progression_service().history()) == 6
 
-    assert out["cont_1"].structured_content["next_challenge_id"] == SECOND
-    assert out["cont_2"].structured_content["next_challenge_id"] == THIRD
-    assert out["cont_3"].structured_content["path_complete"] is True
-    assert out["cont_3"].structured_content["next_assignment_id"] is None
+    contours = out["contours"]
+    assert [item.structured_content["next_challenge_id"] for item in contours[:5]] == [
+        SECOND,
+        THIRD,
+        FOURTH,
+        FIFTH,
+        SIXTH,
+    ]
+    assert contours[5].structured_content["next_challenge_id"] is None
+    assert contours[5].structured_content["path_complete"] is True
+    assert contours[5].structured_content["next_assignment_id"] is None
     assert out["after_exhaust"].is_error is True
 
 

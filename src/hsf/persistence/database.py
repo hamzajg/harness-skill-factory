@@ -110,7 +110,12 @@ class Database:
             connection.close()
 
     def apply_migrations(self) -> list[str]:
-        """Apply pending migrations and return the versions applied by this call."""
+        """Apply pending migrations and return the versions applied by this call.
+
+        Each migration runs in its own transaction together with its
+        ``schema_migrations`` row. A failing migration is rolled back completely
+        so it cannot leave a half-applied schema that blocks the next attempt.
+        """
         newly_applied: list[str] = []
         with closing(self.connect()) as connection:
             self._ensure_bookkeeping(connection)
@@ -118,13 +123,21 @@ class Database:
             for migration in load_migrations():
                 if migration.version in applied:
                     continue
-                connection.executescript(migration.path.read_text(encoding="utf-8"))
-                connection.execute(
-                    f"INSERT INTO {MIGRATIONS_TABLE} (version, applied_at) VALUES (?, ?)",
-                    (migration.version, _now()),
-                )
+                script = migration.path.read_text(encoding="utf-8")
+                try:
+                    # The migration files contain plain statements without
+                    # transaction control, so the explicit BEGIN below gives the
+                    # whole script and its bookkeeping row one atomic unit.
+                    connection.executescript(f"BEGIN IMMEDIATE;\n{script}")
+                    connection.execute(
+                        f"INSERT INTO {MIGRATIONS_TABLE} (version, applied_at) VALUES (?, ?)",
+                        (migration.version, _now()),
+                    )
+                    connection.commit()
+                except BaseException:
+                    connection.rollback()
+                    raise
                 newly_applied.append(migration.version)
-            connection.commit()
         return newly_applied
 
     def applied_versions(self) -> list[str]:

@@ -24,6 +24,17 @@ A challenge must have one coherent core learning objective, bounded scope, under
 - Declare each challenge competency by `id` and `dimensions` only. Put all weighting in the rubric: every criterion names its `competency_id` and its `weight`, and the weights sum to `1.0`.
 - A pass threshold, if declared, is a value on the rubric scale compared against the weighted mean of the assessed criteria.
 
+## Project environments
+
+- A single-file exercise needs only `execution`. A full project (Maven, Gradle, .NET, Node, or a Python project with a virtual environment) also declares `environment`:
+  - `ecosystem`: one of `python`, `java-maven`, `java-gradle`, `dotnet`, `node`.
+  - `toolchain_version`: optional minimum major version, for example `"17"` for Java.
+  - `offline`: optional; defaults to `true` so checks do not depend on the network.
+- The adapter for the ecosystem owns every build and test phase (ADR-008). Do not put shell commands in the manifest.
+- The chosen adapter must serve the declared ecosystem. The catalogue check rejects a mismatch before execution.
+- For `java-maven-junit`, canonical checks must be Java test sources under `src/test/java/`. List them in `assets` too if the learner should run them locally. Keep dependencies pinned in `pom.xml` and cached in the learner's Maven local repository for offline runs.
+- Build output such as `target/` is excluded from submission snapshots. Do not ask learners to submit generated build files.
+
 ## Difficulty
 
 - L1 Foundation: one concept, guided, low ambiguity.

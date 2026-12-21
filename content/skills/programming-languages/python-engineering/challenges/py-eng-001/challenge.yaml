@@ -1,0 +1,62 @@
+id: py-eng-001
+version: 1.0.0
+title: Mutability, Identity & Aliasing Traps
+summary: Fix mutable default arguments, shallow-copy aliasing, and shared class state in a small Python module, then explain the object model.
+skill_id: programming-languages/python-engineering
+sequence: 1
+difficulty: L2
+estimated_minutes: 40
+type: debugging
+objectives:
+  - Identify a mutable default argument that persists between calls.
+  - Fix a shallow copy whose nested rows remain aliased.
+  - Remove shared class-level state so instances are independent.
+  - Explain identity, mutability, and aliasing in explanation.md.
+competencies:
+  - id: python-object-model
+    dimensions: [knowledge, application, judgment]
+prerequisites: []
+constraints:
+  - Preserve the function and class signatures in starter/solution.py.
+  - Do not mutate caller-owned lists or share mutable state between calls or instances.
+  - Do not use copy.deepcopy as a substitute for understanding the aliasing defect.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: fix
+    description: Fix all three defects in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain the object model issues and each fix in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [mutability-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, mutability, aliasing, debugging]

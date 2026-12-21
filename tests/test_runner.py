@@ -200,7 +200,7 @@ def test_bound_output_preserves_short_text() -> None:
 def test_registry_lists_supported_adapters() -> None:
     registry = default_registry()
 
-    assert registry.names() == ("python-pytest",)
+    assert registry.names() == ("java-maven-junit", "python-pytest")
     assert registry.get("python-pytest").name == "python-pytest"
 
 

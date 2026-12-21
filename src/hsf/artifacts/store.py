@@ -21,9 +21,15 @@ from hsf.artifacts.errors import (
     ArtifactIntegrityError,
     ArtifactMissingError,
     ArtifactRestoreError,
+    UnsafeArtifactPathError,
 )
-from hsf.artifacts.manifest import CONTENT_DIRNAME, StoredManifest, read_manifest
-from hsf.artifacts.snapshot import WorkspaceImage, hash_file, safe_relative, verify_image
+from hsf.artifacts.manifest import (
+    CONTENT_DIRNAME,
+    StoredManifest,
+    read_manifest,
+    validate_relative_path,
+)
+from hsf.artifacts.snapshot import WorkspaceImage, copy_verified_file, safe_relative, verify_image
 from hsf.domain.submission import SubmissionFile
 
 #: Directory (under the store root) holding published submission artifacts.
@@ -65,17 +71,20 @@ class ArtifactStore(Protocol):
 
         When ``expected_digest`` is given, the manifest must also match that
         identity (the digest recorded on the submission), not merely its own.
+        Consumers verifying a persisted submission always pass its recorded digest.
         """
         ...
 
-    def restore(
-        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    def restore_verified(
+        self, reference: str, target_dir: Path, *, expected_digest: str
     ) -> tuple[SubmissionFile, ...]:
-        """Verify ``reference``, then copy its contents into ``target_dir``.
+        """Verify ``reference`` against ``expected_digest``, then restore it.
 
-        Every stored byte is verified against the manifest, and the manifest
-        against ``expected_digest`` when given, before any content is written.
-        The restored directory is published only after complete verification.
+        ``expected_digest`` is required: the stored manifest must match the
+        identity bound to the immutable submission record as well as its own
+        recorded file set. Every stored byte is verified before any content is
+        written, contents are materialized into a fresh temporary directory, and
+        the completed target is published atomically only after all checks pass.
         """
         ...
 
@@ -135,17 +144,18 @@ class FileSystemArtifactStore:
             return False
         return True
 
-    def restore(
-        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    def restore_verified(
+        self, reference: str, target_dir: Path, *, expected_digest: str
     ) -> tuple[SubmissionFile, ...]:
-        """Verify ``reference``, then restore its contents into ``target_dir``.
+        """Verify ``reference`` against ``expected_digest``, then restore it.
 
-        The manifest is checked against its own file set and, when given, against
-        ``expected_digest``; every stored byte is re-hashed, and any unexpected,
-        symlinked, or unsafe entry is rejected, before a single file is written.
-        Contents are materialized into a fresh sibling directory that replaces
-        ``target_dir`` only after every file is copied and re-verified, so a
-        failure never leaves partially restored output behind.
+        The manifest is checked against its own file set and against the expected
+        submission digest before any entry is trusted; the whole stored tree is
+        inspected for symlinks, special files, unexpected or missing entries before
+        a byte is read; then every stored file is re-hashed and copied. Contents
+        are materialized into a fresh sibling directory that atomically replaces
+        ``target_dir`` only after every file is verified, so a failure never leaves
+        partially restored output behind.
         """
         source_root = self._require(reference)
         manifest = read_manifest(source_root)
@@ -155,14 +165,16 @@ class FileSystemArtifactStore:
         try:
             staging.mkdir(parents=True, exist_ok=False)
             for item in manifest.files:
-                relative = safe_relative(item.path)
-                destination = staging / relative
+                relative = validate_relative_path(item.path)
+                destination = staging.joinpath(*relative.parts)
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(content_dir / relative, destination)
-                if destination.stat().st_size != item.size_bytes or hash_file(destination) != item.sha256:
-                    raise ArtifactIntegrityError(
-                        f"Restored file {item.path!r} does not match its recorded content hash.", category="content"
-                    )
+                copy_verified_file(
+                    content_dir.joinpath(*relative.parts),
+                    destination,
+                    expected_size=item.size_bytes,
+                    expected_sha256=item.sha256,
+                    display=item.path,
+                )
             _publish_restored(staging, target_dir)
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
@@ -171,15 +183,22 @@ class FileSystemArtifactStore:
 
     def remove(self, reference: str) -> None:
         target = self._locate(reference)
+        if target.is_symlink():
+            target.unlink()
+            return
         if target.is_dir():
             shutil.rmtree(target)
 
     def references(self) -> tuple[str, ...]:
         base = self._root / SUBMISSIONS_DIRNAME
-        if not base.is_dir():
-            return ()
-        references = [submission_reference(entry.name) for entry in base.iterdir() if entry.is_dir()]
-        return tuple(sorted(references))
+        if base.is_dir() and not base.is_symlink():
+            references = [
+                submission_reference(entry.name)
+                for entry in base.iterdir()
+                if entry.is_dir() and not entry.is_symlink()
+            ]
+            return tuple(sorted(references))
+        return ()
 
     def discard_staging(self, keep: Iterable[str] = ()) -> tuple[str, ...]:
         """Remove staged directories not named in ``keep``; return the names removed.
@@ -201,6 +220,8 @@ class FileSystemArtifactStore:
 
     def _require(self, reference: str) -> Path:
         target = self._locate(reference)
+        if target.is_symlink():
+            raise UnsafeArtifactPathError(f"Artifact reference {reference!r} is a symlink, which is not permitted.")
         if not target.is_dir():
             raise ArtifactMissingError(f"No artifact is stored for reference {reference!r}.")
         return target

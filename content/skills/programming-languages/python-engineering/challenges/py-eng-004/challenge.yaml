@@ -1,0 +1,52 @@
+id: py-eng-004
+version: 1.0.0
+title: Packaging & Dependency Trade-offs
+summary: Evaluate stdlib versus third-party dependencies, optional extras, and API compatibility for a local-first Python CLI package.
+skill_id: programming-languages/python-engineering
+sequence: 4
+difficulty: L3
+estimated_minutes: 50
+type: design
+objectives:
+  - Compare standard-library and third-party options for concrete CLI package needs.
+  - Decide which dependencies belong in core, optional extras, or nowhere.
+  - Define an API compatibility and versioning policy for a published Python package.
+  - State assumptions and risks behind the dependency decisions.
+competencies:
+  - id: python-packaging
+    dimensions: [knowledge, application, judgment]
+prerequisites: [py-eng-001, py-eng-003]
+constraints:
+  - Do not choose a dependency only because it is popular or already familiar.
+  - Separate runtime dependencies from development and optional-extra dependencies.
+  - Explain the compatibility impact of each choice.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: decision
+    description: Create decision.md comparing dependency options and recommending a packaging approach.
+    required: true
+    path: decision.md
+    format: markdown
+  - id: compatibility
+    description: Create compatibility.md defining the versioning and API compatibility policy.
+    required: true
+    path: compatibility.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, packaging, dependencies, compatibility, design]

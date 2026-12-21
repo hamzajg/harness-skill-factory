@@ -34,6 +34,7 @@ from hsf.application.errors import (
     SubmissionNotFoundError,
 )
 from hsf.application.ports import AssessmentRepository, AssignmentRepository, SubmissionRepository
+from hsf.artifacts.errors import ArtifactIntegrityError
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue
 from hsf.cli.app import app
 from hsf.cli.console import EXIT_STATE_ERROR
@@ -256,6 +257,20 @@ class _FakeAssessmentRepository:
         return [self._items[i] for i in self._order]
 
 
+class _FakeArtifacts:
+    """A minimal verified-artifact store recording which digest it was asked to check."""
+
+    def __init__(self) -> None:
+        self.fail = False
+        self.checks: list[tuple[str, str | None]] = []
+
+    def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
+        self.checks.append((reference, expected_digest))
+        if self.fail:
+            return False
+        return expected_digest == _SNAPSHOT_DIGEST
+
+
 @dataclass
 class _Harness:
     """A wired assessment service plus the fakes it persists through."""
@@ -264,6 +279,7 @@ class _Harness:
     assignment: Assignment
     submissions: _FakeSubmissionRepository
     assessments: _FakeAssessmentRepository
+    artifacts: _FakeArtifacts
     service: AssessmentService
 
     def new_submission(
@@ -286,6 +302,7 @@ class _Harness:
             files=(SubmissionFile(path="solution.py", size_bytes=3, sha256="d" * 64),),
             check_evidence_ids=evidence_ids,
             manifest_digest=manifest_digest,
+            artifact_reference=f"submissions/{submission_id}",
             recoverable=True,
         )
         self.submissions.add(submission)
@@ -342,17 +359,19 @@ def _harness(
     assignments = _FakeAssignmentRepository()
     assignments.add(assignment)
     assessments = _FakeAssessmentRepository()
+    artifacts = _FakeArtifacts()
     ids = _Counter()
     service = AssessmentService(
         catalogue,
         submissions,
         assignments,
         assessments,
+        artifacts=artifacts,  # type: ignore[arg-type]
         engine_version="test-engine",
         clock=lambda: _ASSESSED_AT,
         new_id=ids.next,
     )
-    return _Harness(challenge, assignment, submissions, assessments, service)
+    return _Harness(challenge, assignment, submissions, assessments, artifacts, service)
 
 
 # -- Ports (acceptance 1, 5) ------------------------------------------------
@@ -387,6 +406,29 @@ def test_review_pins_the_exact_submission_content_and_rubric(tmp_path: Path) -> 
     assert assessment.evaluator.deterministic_engine_version == "test-engine"
     assert assessment.evaluator.model is None
     assert assessment.assessed_at == _ASSESSED_AT
+    assert harness.artifacts.checks == [(f"submissions/{submission.id}", _SNAPSHOT_DIGEST)]
+
+
+def test_deterministic_assessment_fails_closed_when_artifact_verification_fails(tmp_path: Path) -> None:
+    harness = _harness(tmp_path)
+    submission = harness.new_submission()
+    harness.artifacts.fail = True
+
+    with pytest.raises(ArtifactIntegrityError):
+        harness.service.review(submission.id)
+
+    assert harness.assessments.list_for_assignment(harness.assignment.id) == ()
+
+
+def test_deterministic_assessment_refuses_a_submission_without_stored_contents(tmp_path: Path) -> None:
+    harness = _harness(tmp_path)
+    submission = harness.new_submission()
+    harness.submissions.add(submission.model_copy(update={"recoverable": False, "artifact_reference": None}))
+
+    with pytest.raises(SubmissionNotAssessableError):
+        harness.service.review(submission.id)
+
+    assert harness.assessments.list_for_assignment(harness.assignment.id) == ()
 
 
 def test_a_submission_with_no_captured_digest_cannot_be_assessed(tmp_path: Path) -> None:

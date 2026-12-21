@@ -1,0 +1,42 @@
+id: programming-languages/python-engineering
+version: 0.1.0
+title: Python Engineering
+description: Practise real-world Python semantics, boundary validation, lazy processing, and dependency decisions beyond basic syntax.
+domain: programming-languages
+target_audience: Software engineers who write Python and want to handle semantics, untrusted input, and packaging trade-offs with confidence.
+prerequisites: []
+learning_outcomes:
+  - Explain Python's object model, including mutability, identity, and aliasing.
+  - Fix defects caused by mutable defaults, shallow copies, and shared state.
+  - Build lazy generator pipelines with explicit handling of malformed input.
+  - Validate untrusted mappings into strict, immutable domain types with actionable errors.
+  - Evaluate packaging and dependency trade-offs and define an API compatibility policy.
+competencies:
+  - id: python-object-model
+    title: Python object model
+    description: Reason about identity, mutability, aliasing, and shared state in Python values.
+    dimensions: [knowledge, application, judgment]
+  - id: python-generators
+    title: Lazy iteration
+    description: Build generator pipelines with bounded memory and clear error handling.
+    dimensions: [knowledge, implementation, application]
+  - id: python-boundary-validation
+    title: Boundary validation
+    description: Convert untrusted input into strict immutable domain types with actionable errors.
+    dimensions: [knowledge, implementation, application, judgment]
+  - id: python-packaging
+    title: Packaging and dependency judgment
+    description: Choose dependencies deliberately and define compatibility and optional-extra policies.
+    dimensions: [knowledge, judgment]
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+languages: [python]
+challenge_ids:
+  - py-eng-001
+  - py-eng-002
+  - py-eng-003
+  - py-eng-004
+progression:
+  strategy: ordered
+  allow_continue_after_needs_revision: true
+  require_pass_to_unlock: false
+tags: [python, object-model, generators, typing, packaging]

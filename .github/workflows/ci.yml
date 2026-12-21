@@ -60,3 +60,30 @@ jobs:
         run: python -c "import mcp, fastapi, uvicorn, httpx; print('MCP SDK and REST stack importable')"
       - name: Adapter integration tests (real MCP SDK and FastAPI)
         run: pytest tests/test_mcp.py tests/test_api.py tests/test_integration_regression.py
+
+  package:
+    # Build the wheel and prove a clean install works without a repository
+    # checkout: the bundled content/ and schemas/ must be present in the wheel,
+    # and the core CLI must run without the optional mcp/serve extras.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Build the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+      - name: Install the wheel into a fresh environment
+        run: |
+          python -m venv /tmp/hsf-wheel
+          /tmp/hsf-wheel/bin/pip install dist/*.whl
+      - name: Verify bundled content and a clean CLI run
+        run: |
+          /tmp/hsf-wheel/bin/python -c "from pathlib import Path; from hsf import resources; assert (resources.content_root() / 'skills').is_dir(); assert (resources.schemas_dir() / 'challenge.schema.json').is_file(); print(resources.content_root())"
+          export HSF_HOME="/tmp/hsf-home"
+          /tmp/hsf-wheel/bin/hsf init
+          /tmp/hsf-wheel/bin/hsf skills list
+          /tmp/hsf-wheel/bin/hsf doctor --json

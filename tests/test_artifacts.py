@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ import pytest
 from hsf.artifacts.errors import ArtifactIntegrityError, ArtifactRestoreError, UnsafeArtifactPathError
 from hsf.artifacts.manifest import MANIFEST_VERSION, StoredManifest, read_manifest, write_manifest
 from hsf.artifacts.snapshot import image_workspace, scan_workspace, verify_image
-from hsf.artifacts.store import FileSystemArtifactStore, submission_reference
+from hsf.artifacts.store import ArtifactStore, FileSystemArtifactStore, submission_reference
 from hsf.domain.submission import SubmissionFile, compute_manifest_digest
 
 
@@ -84,9 +85,10 @@ def test_image_excludes_and_hashes_only_included_files(tmp_path: Path) -> None:
 
 
 def test_manifest_round_trips(tmp_path: Path) -> None:
+    files = (SubmissionFile(path="src/app.py", size_bytes=3, sha256="b" * 64),)
     manifest = StoredManifest(
-        manifest_digest="a" * 64,
-        files=(SubmissionFile(path="src/app.py", size_bytes=3, sha256="b" * 64),),
+        manifest_digest=compute_manifest_digest(files),
+        files=files,
         exclusions=(".env",),
     )
     write_manifest(tmp_path, manifest)
@@ -156,7 +158,9 @@ def test_restore_rejects_a_traversal_manifest_path(tmp_path: Path) -> None:
     )
 
     with pytest.raises(UnsafeArtifactPathError):
-        store.restore(submission_reference("sub-x"), tmp_path / "out")
+        store.restore_verified(
+            submission_reference("sub-x"), tmp_path / "out", expected_digest="d" * 64
+        )
 
 
 # -- Store: staging cleanup -------------------------------------------------
@@ -207,7 +211,8 @@ def test_verified_restore_writes_the_recorded_bytes(tmp_path: Path) -> None:
     store, reference = _published(tmp_path)
     out = tmp_path / "out"
 
-    restored = store.restore(reference, out)
+    digest = store.read_manifest(reference).manifest_digest
+    restored = store.restore_verified(reference, out, expected_digest=digest)
 
     assert [item.path for item in restored] == ["src/app.py"]
     assert (out / "src" / "app.py").read_text(encoding="utf-8") == "print('hi')\n"
@@ -216,10 +221,11 @@ def test_verified_restore_writes_the_recorded_bytes(tmp_path: Path) -> None:
 def test_restore_rejects_a_modified_file(tmp_path: Path) -> None:
     # Acceptance 1: tampered bytes are refused and never restored.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     _stored_path(store, "src/app.py").write_text("evil\n", encoding="utf-8")
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert excinfo.value.category == "content"
     assert not (tmp_path / "out").exists()
@@ -229,10 +235,11 @@ def test_restore_rejects_a_modified_file(tmp_path: Path) -> None:
 def test_restore_rejects_a_missing_file(tmp_path: Path) -> None:
     # Acceptance 2: a removed stored file is refused.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     _stored_path(store, "src/app.py").unlink()
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert excinfo.value.category == "missing"
     assert not (tmp_path / "out").exists()
@@ -241,10 +248,11 @@ def test_restore_rejects_a_missing_file(tmp_path: Path) -> None:
 def test_restore_rejects_an_extra_file(tmp_path: Path) -> None:
     # Acceptance 3: strict policy rejects an entry the manifest does not describe.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     _stored_path(store, "src/sneaky.py").write_text("import os\n", encoding="utf-8")
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert excinfo.value.category == "extra"
     assert not (tmp_path / "out").exists()
@@ -252,10 +260,11 @@ def test_restore_rejects_an_extra_file(tmp_path: Path) -> None:
 
 def test_restore_rejects_an_unexpected_root_entry(tmp_path: Path) -> None:
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     (store.root / "submissions" / "sub-1" / "extra.json").write_text("{}", encoding="utf-8")
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert excinfo.value.category == "extra"
 
@@ -263,13 +272,14 @@ def test_restore_rejects_an_unexpected_root_entry(tmp_path: Path) -> None:
 def test_restore_rejects_a_modified_manifest(tmp_path: Path) -> None:
     # Acceptance 4: a manifest that no longer matches its file set is refused.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     manifest_path = store.root / "submissions" / "sub-1" / "manifest.json"
     document = json.loads(manifest_path.read_text(encoding="utf-8"))
     document["manifest_digest"] = "f" * 64
     manifest_path.write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert excinfo.value.category == "manifest"
 
@@ -277,20 +287,22 @@ def test_restore_rejects_a_modified_manifest(tmp_path: Path) -> None:
 def test_restore_checks_the_digest_recorded_on_the_submission(tmp_path: Path) -> None:
     # The manifest must match the submission's identity, not merely itself.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
 
     with pytest.raises(ArtifactIntegrityError) as excinfo:
-        store.restore(reference, tmp_path / "out", expected_digest="a" * 64)
+        store.restore_verified(reference, tmp_path / "out", expected_digest="a" * 64)
 
     assert excinfo.value.category == "manifest"
     assert excinfo.value.expected_digest == "a" * 64
     assert not (tmp_path / "out").exists()
     assert store.verify(reference, expected_digest="a" * 64) is False
-    assert store.verify(reference) is True
+    assert store.verify(reference, expected_digest=digest) is True
 
 
 def test_restore_rejects_a_symlinked_file(tmp_path: Path) -> None:
     # Acceptance 5: a substituted symlink is refused even when its bytes match.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     outside = tmp_path / "outside.py"
     outside.write_text("print('hi')\n", encoding="utf-8")
     target = _stored_path(store, "src/app.py")
@@ -298,15 +310,19 @@ def test_restore_rejects_a_symlinked_file(tmp_path: Path) -> None:
     os.symlink(outside, target)
 
     with pytest.raises(UnsafeArtifactPathError):
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
+
+    assert not (tmp_path / "out").exists()
+    assert list(tmp_path.glob("out.restoring-*")) == []
 
 
 def test_restore_publishes_into_an_existing_empty_directory(tmp_path: Path) -> None:
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     out = tmp_path / "out"
     out.mkdir()
 
-    store.restore(reference, out)
+    store.restore_verified(reference, out, expected_digest=digest)
 
     assert (out / "src" / "app.py").read_text(encoding="utf-8") == "print('hi')\n"
 
@@ -314,12 +330,13 @@ def test_restore_publishes_into_an_existing_empty_directory(tmp_path: Path) -> N
 def test_restore_refuses_a_non_empty_target_without_touching_it(tmp_path: Path) -> None:
     # Acceptance 6: a refused restore leaves the caller's output untouched.
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     out = tmp_path / "out"
     out.mkdir()
     (out / "keep.txt").write_text("keep\n", encoding="utf-8")
 
     with pytest.raises(ArtifactRestoreError):
-        store.restore(reference, out)
+        store.restore_verified(reference, out, expected_digest=digest)
 
     assert (out / "keep.txt").read_text(encoding="utf-8") == "keep\n"
     assert list(tmp_path.glob("out.restoring-*")) == []
@@ -327,6 +344,7 @@ def test_restore_refuses_a_non_empty_target_without_touching_it(tmp_path: Path) 
 
 def test_restore_rejects_a_symlinked_manifest(tmp_path: Path) -> None:
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     manifest_path = store.root / "submissions" / "sub-1" / "manifest.json"
     outside = tmp_path / "outside-manifest.json"
     outside.write_text(manifest_path.read_text(encoding="utf-8"), encoding="utf-8")
@@ -334,18 +352,203 @@ def test_restore_rejects_a_symlinked_manifest(tmp_path: Path) -> None:
     os.symlink(outside, manifest_path)
 
     with pytest.raises(UnsafeArtifactPathError):
-        store.restore(reference, tmp_path / "out")
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
 
     assert not (tmp_path / "out").exists()
 
 
 def test_restore_refuses_a_dangling_symlink_target(tmp_path: Path) -> None:
     store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
     out = tmp_path / "out"
     os.symlink(tmp_path / "does-not-exist", out)
 
     with pytest.raises(ArtifactRestoreError):
-        store.restore(reference, out)
+        store.restore_verified(reference, out, expected_digest=digest)
 
     assert out.is_symlink()
     assert list(tmp_path.glob("out.restoring-*")) == []
+
+
+# -- Strict manifest and filesystem validation (Prompt 01) -----------------
+
+
+def _manifest_path(store: FileSystemArtifactStore) -> Path:
+    return store.root / "submissions" / "sub-1" / "manifest.json"
+
+
+def _manifest_document(store: FileSystemArtifactStore) -> dict[str, object]:
+    return json.loads(_manifest_path(store).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "bad_path",
+    [
+        "../evil",
+        "/etc/passwd",
+        "C:/evil",
+        "src\\app.py",
+        "src//app.py",
+        "./src/app.py",
+        "src/../app.py",
+    ],
+)
+def test_restore_rejects_unsafe_manifest_path_forms(tmp_path: Path, bad_path: str) -> None:
+    store, reference = _published(tmp_path)
+    document = _manifest_document(store)
+    files = document["files"]
+    assert isinstance(files, list)
+    files[0]["path"] = bad_path  # type: ignore[index]
+    _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(UnsafeArtifactPathError):
+        store.restore_verified(reference, tmp_path / "out", expected_digest="f" * 64)
+
+    assert store.verify(reference, expected_digest="f" * 64) is False
+    assert not (tmp_path / "out").exists()
+    assert list(tmp_path.glob("out.restoring-*")) == []
+
+
+def test_restore_rejects_an_invalidly_encoded_manifest_path(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    document = _manifest_document(store)
+    files = document["files"]
+    assert isinstance(files, list)
+    files[0]["path"] = "bad\ud800name.py"  # type: ignore[index]
+    _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(UnsafeArtifactPathError):
+        store.restore_verified(reference, tmp_path / "out", expected_digest="f" * 64)
+
+    assert not (tmp_path / "out").exists()
+
+
+def test_restore_rejects_duplicate_manifest_file_entries(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    document = _manifest_document(store)
+    files = document["files"]
+    assert isinstance(files, list)
+    files.append(dict(files[0]))
+    _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        store.restore_verified(reference, tmp_path / "out", expected_digest="f" * 64)
+
+    assert excinfo.value.category == "manifest"
+    assert not (tmp_path / "out").exists()
+
+
+def test_restore_rejects_path_colliding_manifest_entries(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    document = _manifest_document(store)
+    document["files"] = [
+        {"path": "src", "size_bytes": 1, "sha256": "a" * 64},
+        {"path": "src/app.py", "size_bytes": 3, "sha256": "b" * 64},
+    ]
+    _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        store.restore_verified(reference, tmp_path / "out", expected_digest="f" * 64)
+
+    assert excinfo.value.category == "manifest"
+    assert not (tmp_path / "out").exists()
+
+
+def test_restore_rejects_invalid_manifest_digest_fields(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    document = _manifest_document(store)
+    document["manifest_digest"] = "not-a-sha256"
+    _manifest_path(store).write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        store.restore_verified(reference, tmp_path / "out", expected_digest="f" * 64)
+
+    assert excinfo.value.category == "manifest"
+
+
+def test_restore_rejects_a_symlinked_parent_directory_before_reading(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    (workspace / "pkg").mkdir(parents=True)
+    (workspace / "pkg" / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    store = FileSystemArtifactStore(tmp_path / "artifacts")
+    image = image_workspace(workspace, store.create_staging())
+    reference = submission_reference("sub-1")
+    store.publish(reference, image)
+    digest = store.read_manifest(reference).manifest_digest
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    stored_pkg = store.root / "submissions" / "sub-1" / "files" / "pkg"
+    shutil.rmtree(stored_pkg)
+    os.symlink(outside, stored_pkg)
+
+    with pytest.raises(UnsafeArtifactPathError):
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
+
+    assert not (tmp_path / "out").exists()
+    assert list(tmp_path.glob("out.restoring-*")) == []
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires POSIX FIFO support")
+def test_restore_rejects_a_special_file(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    digest = store.read_manifest(reference).manifest_digest
+    stored = _stored_path(store, "src/app.py")
+    stored.unlink()
+    os.mkfifo(stored)
+
+    with pytest.raises(UnsafeArtifactPathError):
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
+
+    assert not (tmp_path / "out").exists()
+
+
+def test_restore_failure_with_multiple_files_leaves_no_partial_target(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    (workspace / "src").mkdir(parents=True)
+    (workspace / "src" / "a.py").write_text("a = 1\n", encoding="utf-8")
+    (workspace / "src" / "b.py").write_text("b = 2\n", encoding="utf-8")
+    store = FileSystemArtifactStore(tmp_path / "artifacts")
+    image = image_workspace(workspace, store.create_staging())
+    reference = submission_reference("sub-1")
+    store.publish(reference, image)
+    digest = store.read_manifest(reference).manifest_digest
+    _stored_path(store, "src/b.py").write_text("b = 999\n", encoding="utf-8")
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        store.restore_verified(reference, tmp_path / "out", expected_digest=digest)
+
+    assert excinfo.value.category == "content"
+    assert not (tmp_path / "out").exists()
+    assert list(tmp_path.glob("out.restoring-*")) == []
+
+
+def test_restore_requires_the_recorded_digest_and_verifies_before_copying(tmp_path: Path) -> None:
+    store, reference = _published(tmp_path)
+    # Even with a missing file, a wrong expected digest is rejected as a manifest
+    # identity mismatch before the tree is inspected or any bytes are read.
+    _stored_path(store, "src/app.py").unlink()
+
+    with pytest.raises(ArtifactIntegrityError) as excinfo:
+        store.restore_verified(reference, tmp_path / "out", expected_digest="a" * 64)
+
+    assert excinfo.value.category == "manifest"
+    assert excinfo.value.expected_digest == "a" * 64
+
+
+def test_protocol_and_filesystem_restore_signatures_agree() -> None:
+    import inspect
+
+    protocol_parameters = list(inspect.signature(ArtifactStore.restore_verified).parameters.values())
+    concrete_parameters = list(inspect.signature(FileSystemArtifactStore.restore_verified).parameters.values())
+    assert [
+        (item.name, item.kind, item.default, item.annotation) for item in protocol_parameters
+    ] == [(item.name, item.kind, item.default, item.annotation) for item in concrete_parameters]
+    assert inspect.signature(ArtifactStore.restore_verified).return_annotation == inspect.signature(
+        FileSystemArtifactStore.restore_verified
+    ).return_annotation
+    expected = inspect.signature(FileSystemArtifactStore.restore_verified).parameters["expected_digest"]
+    assert expected.kind is inspect.Parameter.KEYWORD_ONLY
+    assert expected.default is inspect.Parameter.empty
+    assert not hasattr(FileSystemArtifactStore, "restore")

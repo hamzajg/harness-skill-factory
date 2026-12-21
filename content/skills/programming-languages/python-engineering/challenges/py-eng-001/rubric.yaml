@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; one defect or object-model idea missing
+    3: Meets the stated expectation
+    4: Correct fixes with precise object-model reasoning
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: python-object-model
+    weight: 0.35
+    expectation: All three defects are fixed and repeated calls or independent instances behave correctly.
+  - id: object-model-explanation
+    title: Object-model explanation
+    competency_id: python-object-model
+    weight: 0.30
+    expectation: Explains shared defaults, shallow-copy aliasing, and class-level shared state accurately.
+  - id: no-input-mutation
+    title: Aliasing and input safety
+    competency_id: python-object-model
+    weight: 0.20
+    expectation: Caller-owned lists are not mutated and copies are independent.
+  - id: constraints
+    title: Constraints
+    competency_id: python-object-model
+    weight: 0.15
+    expectation: Preserves signatures and fixes the logic without relying on copy.deepcopy.

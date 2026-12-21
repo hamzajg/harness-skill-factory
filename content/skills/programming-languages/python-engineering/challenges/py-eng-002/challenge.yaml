@@ -1,0 +1,64 @@
+id: py-eng-002
+version: 1.0.0
+title: Lazy Streaming Log Parser
+summary: Build a lazy generator pipeline that turns log lines into typed records or explicit malformed-line results with bounded memory.
+skill_id: programming-languages/python-engineering
+sequence: 2
+difficulty: L3
+estimated_minutes: 55
+type: code
+objectives:
+  - Implement a generator that yields one result per input line without reading ahead.
+  - Parse valid log lines into an immutable typed record.
+  - Return an explicit malformed-line result instead of discarding or raising on bad input.
+  - Keep memory bounded for large or unbounded input streams.
+competencies:
+  - id: python-generators
+    dimensions: [knowledge, implementation, application]
+  - id: python-boundary-validation
+    dimensions: [application]
+prerequisites: [py-eng-001]
+constraints:
+  - Preserve the data types and function signature in starter/solution.py.
+  - Do not read the entire input into a list.
+  - Do not raise an exception for malformed lines; yield a MalformedLine result instead.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Implement parse_log_lines in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain laziness, bounded memory, and malformed-line handling in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [log-parser-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, generators, streaming, parsing]

@@ -140,7 +140,7 @@ class SubmissionCapture:
             raise ArtifactIntegrityError(
                 f"Submission {submission.id} is missing its recorded manifest digest.", category="manifest"
             )
-        return self._store.restore(
+        return self._store.restore_verified(
             submission.artifact_reference, target_dir, expected_digest=submission.manifest_digest
         )
 

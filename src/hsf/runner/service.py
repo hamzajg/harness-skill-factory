@@ -33,7 +33,7 @@ from hsf.artifacts.snapshot import hash_file, image_workspace
 from hsf.catalogue.loader import resolve_declared_file
 from hsf.catalogue.repository import ChallengeRecord, ContentCatalogue
 from hsf.domain.assignment import Assignment
-from hsf.domain.models import ChecksSource
+from hsf.domain.models import ChecksSource, Environment
 from hsf.domain.primitives import new_id, utc_now
 from hsf.domain.submission import CheckEvidence
 from hsf.runner.adapters import RunnerRegistry
@@ -190,6 +190,7 @@ class EvaluationService:
                         cwd=run_root,
                         check_paths=target.checks,
                         timeout_seconds=target.timeout_seconds,
+                        environment=record.challenge.environment,
                     )
             else:
                 for relative in target.checks:
@@ -199,6 +200,7 @@ class EvaluationService:
                     cwd=content,
                     check_paths=target.checks,
                     timeout_seconds=target.timeout_seconds,
+                    environment=record.challenge.environment,
                 )
 
             return (
@@ -238,7 +240,13 @@ class EvaluationService:
             )
         adapter = execution.adapter
         assert adapter is not None  # guaranteed by declares_runnable_checks
-        self._registry.get(adapter)
+        adapter_impl = self._registry.get(adapter)
+        environment = record.challenge.environment
+        if environment is not None and adapter_impl.ecosystem != environment.ecosystem:
+            raise RunnerError(
+                f"Challenge {record.challenge.id!r} declares environment ecosystem {environment.ecosystem!r} "
+                f"but adapter {adapter!r} serves {adapter_impl.ecosystem!r}. Fix the challenge manifest."
+            )
 
         checks_source: ChecksSource = execution.checks_source or "canonical"
         target = EvaluationTarget(
@@ -249,7 +257,7 @@ class EvaluationService:
             adapter=adapter,
             checks_source=checks_source,
             checks=execution.checks,
-            checks_digest=_checks_digest(record, execution.checks, checks_source),
+            checks_digest=_checks_digest(record, execution.checks, checks_source, environment),
             timeout_seconds=execution.timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
             # Runtime policy: running checks always needs per-run consent. The
             # challenge's own ``requires_consent`` cannot relax this.
@@ -264,17 +272,26 @@ class EvaluationService:
         return workspace
 
 
-def _checks_digest(record: ChallengeRecord, checks: tuple[str, ...], checks_source: ChecksSource) -> str:
+def _checks_digest(
+    record: ChallengeRecord,
+    checks: tuple[str, ...],
+    checks_source: ChecksSource,
+    environment: Environment | None,
+) -> str:
     """Return a digest over the resolved check definition.
 
     For canonical checks the digest covers each check file's bytes, so editing a
     canonical check invalidates any earlier consent. For learner workspace checks
     only the declared relative paths are covered, because those files belong to
     the learner and their contents are hashed later, as part of the workspace
-    snapshot.
+    snapshot. The declared project environment (ADR-008) is always covered so a
+    change to offline mode or the required toolchain invalidates consent.
     """
     hasher = hashlib.sha256()
     hasher.update(f"{CHECKS_DIGEST_VERSION}\n".encode())
+    if environment is not None:
+        declared = environment.model_dump_json()
+        hasher.update(f"environment\0{declared}\n".encode())
     for relative in sorted(checks):
         if checks_source == "canonical":
             source = resolve_declared_file(

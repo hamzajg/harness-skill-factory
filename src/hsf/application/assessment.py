@@ -37,6 +37,8 @@ from hsf.application.errors import (
     SubmissionNotFoundError,
 )
 from hsf.application.ports import AssessmentRepository, AssignmentRepository, Catalogue, SubmissionRepository
+from hsf.artifacts.errors import ArtifactIntegrityError
+from hsf.artifacts.store import ArtifactStore
 from hsf.domain.assessment import (
     SCORE_METHOD_WEIGHTED_MEAN,
     Assessment,
@@ -99,6 +101,7 @@ class AssessmentService:
         assignments: AssignmentRepository,
         assessments: AssessmentRepository,
         *,
+        artifacts: ArtifactStore,
         engine_version: str = __version__,
         clock: Callable[[], str] = utc_now,
         new_id: Callable[[], str] = _new_assessment_id,
@@ -107,6 +110,7 @@ class AssessmentService:
         self._submissions = submissions
         self._assignments = assignments
         self._assessments = assessments
+        self._artifacts = artifacts
         self._engine_version = engine_version
         self._clock = clock
         self._new_id = new_id
@@ -154,6 +158,7 @@ class AssessmentService:
 
         record = self._catalogue.get_challenge(submission.challenge_id)
         self._require_same_content(submission, record.content_digest)
+        self._verify_artifact(submission)
 
         bound = self._bound_evidence(submission)
         deterministic = self._deterministic_findings(bound)
@@ -262,6 +267,33 @@ class AssessmentService:
                 f"Submission {submission.id!r} was attempted at challenge content {submission.content_digest} but "
                 f"the catalogue now serves {content_digest}; its rubric may have changed. Re-attempt the challenge "
                 "against the current content before reviewing."
+            )
+
+    def _verify_artifact(self, submission: Submission) -> None:
+        """Verify the immutable submission's stored artifact before recording an assessment.
+
+        Deterministic assessment does not read submission bytes, but it must still
+        refuse to attach a new verdict or evidence-linked findings to a snapshot
+        whose stored artifact no longer verifies against the digest recorded on the
+        immutable submission. No assessment path may consume unverified content.
+        """
+        if not submission.recoverable or submission.artifact_reference is None:
+            raise SubmissionNotAssessableError(
+                f"Submission {submission.id!r} has no stored artifact contents to verify and cannot be assessed. "
+                "Re-capture the workspace with 'hsf submit' before reviewing."
+            )
+        if not submission.manifest_digest:
+            raise SubmissionNotAssessableError(
+                f"Submission {submission.id!r} has no captured manifest digest and cannot be assessed."
+            )
+        verified = self._artifacts.verify(
+            submission.artifact_reference, expected_digest=submission.manifest_digest
+        )
+        if not verified:
+            raise ArtifactIntegrityError(
+                f"Stored artifact for submission {submission.id!r} failed integrity verification.",
+                category="integrity",
+                expected_digest=submission.manifest_digest,
             )
 
     def _bound_evidence(self, submission: Submission) -> tuple[CheckEvidence, ...]:

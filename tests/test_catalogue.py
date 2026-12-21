@@ -125,7 +125,25 @@ def test_loads_the_published_catalogue() -> None:
     assert skill.title == "Computer Science Fundamentals"
     assert skill.domain == "computer-science"
     challenge_ids = [record.challenge.id for record in catalogue.list_challenges(skill.id)]
-    assert challenge_ids == ["cs-fnd-001", "cs-fnd-002", "cs-fnd-003"]
+    assert challenge_ids == [
+        "cs-fnd-001",
+        "cs-fnd-002",
+        "cs-fnd-003",
+        "cs-fnd-004",
+        "cs-fnd-005",
+        "cs-fnd-006",
+    ]
+
+
+def test_loads_both_published_skills() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    assert [skill.id for skill in catalogue.list_skills()] == [
+        "computer-science/fundamentals",
+        "programming-languages/python-engineering",
+    ]
+    python = [record.challenge.id for record in catalogue.list_challenges("programming-languages/python-engineering")]
+    assert python == ["py-eng-001", "py-eng-002", "py-eng-003", "py-eng-004"]
 
 
 def test_challenge_ids_are_ordered_by_sequence() -> None:

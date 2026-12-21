@@ -29,7 +29,7 @@ def test_skills_list_shows_the_published_skill() -> None:
 
     assert result.exit_code == 0
     assert SKILL_ID in result.stdout
-    assert "3 challenges" in result.stdout
+    assert "6 challenges" in result.stdout
 
 
 def test_skills_list_json_is_machine_readable() -> None:
@@ -45,10 +45,18 @@ def test_skills_show_renders_challenges_in_path_order() -> None:
     result = runner.invoke(app, ["skills", "show", SKILL_ID])
 
     assert result.exit_code == 0
-    first = result.stdout.index("cs-fnd-001")
-    second = result.stdout.index("cs-fnd-002")
-    third = result.stdout.index("cs-fnd-003")
-    assert first < second < third
+    ordered = [
+        result.stdout.index(challenge_id)
+        for challenge_id in (
+            "cs-fnd-001",
+            "cs-fnd-002",
+            "cs-fnd-003",
+            "cs-fnd-004",
+            "cs-fnd-005",
+            "cs-fnd-006",
+        )
+    ]
+    assert ordered == sorted(ordered)
 
 
 def test_skills_show_json_includes_content_digests() -> None:
@@ -58,7 +66,14 @@ def test_skills_show_json_includes_content_digests() -> None:
     payload = json.loads(result.stdout)
     assert payload["id"] == SKILL_ID
     challenges = payload["challenges"]
-    assert [challenge["id"] for challenge in challenges] == ["cs-fnd-001", "cs-fnd-002", "cs-fnd-003"]
+    assert [challenge["id"] for challenge in challenges] == [
+        "cs-fnd-001",
+        "cs-fnd-002",
+        "cs-fnd-003",
+        "cs-fnd-004",
+        "cs-fnd-005",
+        "cs-fnd-006",
+    ]
     assert all(len(challenge["content_digest"]) == 64 for challenge in challenges)
     assert "problem.md" in challenges[1]["content_files"]
 

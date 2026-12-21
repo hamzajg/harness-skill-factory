@@ -21,6 +21,7 @@ No live API is ever called.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
@@ -216,21 +217,38 @@ class _FakeArtifacts:
     def __init__(self, files: dict[str, str]) -> None:
         self._files = dict(files)
 
-    def restore(
-        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
+        return expected_digest == _SNAPSHOT_DIGEST
+
+    def restore_verified(
+        self, reference: str, target_dir: Path, *, expected_digest: str
     ) -> tuple[SubmissionFile, ...]:
+        if expected_digest != _SNAPSHOT_DIGEST:
+            raise ArtifactIntegrityError(
+                "Artifact manifest digest does not match the digest recorded for this submission.",
+                category="manifest",
+                expected_digest=expected_digest,
+            )
+        restored: list[SubmissionFile] = []
         for relative, text in self._files.items():
             destination = target_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(text, encoding="utf-8")
-        return ()
+            data = text.encode("utf-8")
+            destination.write_bytes(data)
+            restored.append(
+                SubmissionFile(path=relative, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+            )
+        return tuple(restored)
 
 
 class _TamperedArtifacts:
-    """An :class:`~hsf.artifacts.store.ArtifactStore` whose restore always fails verification."""
+    """An :class:`~hsf.artifacts.store.ArtifactStore` whose verification always fails."""
 
-    def restore(
-        self, reference: str, target_dir: Path, *, expected_digest: str | None = None
+    def verify(self, reference: str, *, expected_digest: str | None = None) -> bool:
+        return False
+
+    def restore_verified(
+        self, reference: str, target_dir: Path, *, expected_digest: str
     ) -> tuple[SubmissionFile, ...]:
         raise ArtifactIntegrityError(
             "Artifact file 'solution.py' does not match its recorded content hash.", category="content"
@@ -450,16 +468,17 @@ def _harness(
     assignments = _FakeAssignmentRepository()
     assignments.add(assignment)
     assessments = _FakeAssessmentRepository()
+    artifacts = artifacts or _FakeArtifacts({"solution.py": "def solve():\n    return 1\n"})
     assessment_service = AssessmentService(
         catalogue,
         submissions,
         assignments,
         assessments,
+        artifacts=artifacts,  # type: ignore[arg-type]
         engine_version="test-engine",
         clock=lambda: _ASSESSED_AT,
         new_id=_Counter().next,
     )
-    artifacts = artifacts or _FakeArtifacts({"solution.py": "def solve():\n    return 1\n"})
     view = AssignmentView(assignment=assignment, challenge=challenge.challenge)
     service = AiService(
         catalogue,

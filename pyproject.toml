@@ -61,6 +61,13 @@ hsf = "hsf.cli.app:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/hsf"]
 
+# Bundle canonical content and published schemas inside the wheel so a clean
+# install works without a repository checkout. Editable installs keep reading
+# the repository directories through hsf.resources.
+[tool.hatch.build.targets.wheel.force-include]
+"content" = "hsf/_bundled/content"
+"schemas" = "hsf/_bundled/schemas"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"

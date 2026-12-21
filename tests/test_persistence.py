@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from hsf.persistence.database import BUSY_TIMEOUT_MS, Database, load_migrations
+import pytest
+
+from hsf.persistence.database import BUSY_TIMEOUT_MS, Database, Migration, load_migrations
 
 
 def test_load_migrations_discovers_versioned_sql_in_order() -> None:
@@ -146,3 +149,54 @@ def test_upgrade_from_0003_preserves_legacy_rows_through_0005(tmp_path: Path) ->
     assert file_row is not None
     assert str(file_row["path"]) == "solution.py"
     assert "assessments" in tables
+
+
+@pytest.mark.parametrize("baseline", ["0001", "0002", "0003", "0004"])
+def test_upgrade_from_each_prior_version_reaches_the_current_head(tmp_path: Path, baseline: str) -> None:
+    database = Database(tmp_path / "hsf.db")
+    all_migrations = load_migrations()
+    prefix = [item for item in all_migrations if item.version <= baseline]
+    suffix = [item.version for item in all_migrations if item.version > baseline]
+
+    with closing(database.connect()) as connection:
+        database._ensure_bookkeeping(connection)
+        for migration in prefix:
+            connection.executescript(migration.path.read_text(encoding="utf-8"))
+            connection.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (migration.version, "2026-01-01T00:00:00+00:00"),
+            )
+        connection.commit()
+
+    assert database.apply_migrations() == suffix
+    assert database.apply_migrations() == []
+    assert database.health_check().ok is True
+    assert str(baseline) in database.applied_versions()
+    assert database.applied_versions()[-1] == all_migrations[-1].version
+
+
+def test_failed_migration_rolls_back_schema_changes_and_bookkeeping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good = tmp_path / "0001_good.sql"
+    good.write_text("CREATE TABLE first_table (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    bad = tmp_path / "0002_bad.sql"
+    bad.write_text(
+        "CREATE TABLE partial_table (id INTEGER PRIMARY KEY);\nTHIS IS NOT VALID SQL;\n",
+        encoding="utf-8",
+    )
+    migrations = [Migration(version="0001", path=good), Migration(version="0002", path=bad)]
+    monkeypatch.setattr("hsf.persistence.database.load_migrations", lambda: migrations)
+    database = Database(tmp_path / "hsf.db")
+
+    with pytest.raises(sqlite3.Error):
+        database.apply_migrations()
+
+    assert database.applied_versions() == ["0001"]
+    with closing(database.connect()) as connection:
+        tables = {
+            str(row["name"])
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+    assert "first_table" in tables
+    assert "partial_table" not in tables

@@ -1,0 +1,64 @@
+id: cs-fnd-006
+version: 1.0.0
+title: Debug the Slow Deduplicator
+summary: Diagnose an O(n^2) membership scan, an ordering bug, and shared state in an existing deduplication function, then fix them.
+skill_id: computer-science/fundamentals
+sequence: 6
+difficulty: L3
+estimated_minutes: 45
+type: debugging
+objectives:
+  - Reproduce the observable failures in the provided implementation.
+  - Diagnose the O(n^2) membership check and replace it with average O(1) lookup.
+  - Preserve first-seen ordering and remove module-level shared state.
+  - Explain the root causes and the smallest correct fix.
+competencies:
+  - id: algorithm-analysis
+    dimensions: [knowledge, application, judgment]
+  - id: algorithm-implementation
+    dimensions: [implementation, application]
+prerequisites: [cs-fnd-002]
+constraints:
+  - Preserve the function name and signature in starter/solution.py.
+  - Do not use sorted() to restore order; the original first-seen order is required.
+  - Do not mutate the input list and do not keep state between calls.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: fix
+    description: Fix deduplicate_preserving_order in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: diagnosis
+    description: Explain each bug, how you reproduced it, and why your fix is correct in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [deduplicator-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [debugging, complexity, hash-set, ordering, python]

@@ -193,6 +193,31 @@
         "type": "string"
       }
     },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ecosystem"
+      ],
+      "properties": {
+        "ecosystem": {
+          "enum": [
+            "python",
+            "java-maven",
+            "java-gradle",
+            "dotnet",
+            "node"
+          ]
+        },
+        "toolchain_version": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "offline": {
+          "type": "boolean"
+        }
+      }
+    },
     "execution": {
       "type": "object",
       "additionalProperties": false,

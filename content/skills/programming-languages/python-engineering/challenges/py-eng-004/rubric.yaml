@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major reasoning gaps
+    2: Partially correct; trade-offs or policy incomplete
+    3: Meets the stated expectation
+    4: Clear, well-justified decisions with realistic risks and compatibility policy
+criteria:
+  - id: dependency-evaluation
+    title: Dependency evaluation
+    competency_id: python-packaging
+    weight: 0.30
+    expectation: Compares stdlib and third-party options for at least three needs with explicit trade-offs.
+  - id: extras-and-packaging
+    title: Extras and packaging choices
+    competency_id: python-packaging
+    weight: 0.25
+    expectation: Separates core, optional extras, and development dependencies with justified constraints.
+  - id: compatibility-policy
+    title: Compatibility and versioning policy
+    competency_id: python-packaging
+    weight: 0.25
+    expectation: Defines semantic versioning, breaking-change rules, deprecation, and extras compatibility.
+  - id: risks-and-assumptions
+    title: Risks and assumptions
+    competency_id: python-packaging
+    weight: 0.20
+    expectation: States assumptions, risks, and what evidence would change the recommendation.

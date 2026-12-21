@@ -28,6 +28,7 @@ ChallengeType = Literal[
 ]
 ProgressionStrategy = Literal["ordered", "prerequisite-based"]
 ExecutionMode = Literal["manual", "adapter"]
+Ecosystem = Literal["python", "java-maven", "java-gradle", "dotnet", "node"]
 ChecksSource = Literal["canonical", "workspace"]
 UnlockPolicy = Literal["attempted", "completed", "passed"]
 ImplementationGeneration = Literal["forbidden", "allowed", "not-applicable"]
@@ -109,6 +110,14 @@ class Deliverable(_ContentModel):
     required: bool
     path: str | None = None
     format: str | None = None
+
+
+class Environment(_ContentModel):
+    """Declared project environment and adapter-owned build phases (ADR-008)."""
+
+    ecosystem: Ecosystem
+    toolchain_version: str | None = None
+    offline: bool = True
 
 
 class Execution(_ContentModel):
@@ -203,6 +212,7 @@ class Challenge(_ContentModel):
     languages: tuple[str, ...] = ()
     deliverables: tuple[Deliverable, ...]
     assets: tuple[str, ...] = ()
+    environment: Environment | None = None
     execution: Execution | None = None
     assessment: AssessmentPolicy
     progression: ChallengeProgression | None = None
@@ -222,6 +232,8 @@ __all__ = [
     "Deliverable",
     "Difficulty",
     "Dimension",
+    "Ecosystem",
+    "Environment",
     "Execution",
     "ExecutionMode",
     "HintLevel",

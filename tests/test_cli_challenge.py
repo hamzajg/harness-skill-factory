@@ -34,6 +34,7 @@ SKILL_ID = support.REAL_SKILL_ID
 FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
+SIXTH = support.REAL_SIXTH_CHALLENGE
 
 
 @pytest.fixture(autouse=True)
@@ -133,11 +134,10 @@ def test_exhausting_the_path_resolves_no_further_challenge(tmp_path: Path) -> No
     service.use_path(SKILL_ID)
 
     service.next_challenge()
-    service.advance("continue")
-    service.advance("continue")
-    last = service.advance("continue")
+    for _ in range(6):
+        last = service.advance("continue")
 
-    assert last.resolved.challenge_id == THIRD
+    assert last.resolved.challenge_id == SIXTH
     assert last.next_assignment is None
     with pytest.raises(NoEligibleChallengeError):
         service.next_challenge()

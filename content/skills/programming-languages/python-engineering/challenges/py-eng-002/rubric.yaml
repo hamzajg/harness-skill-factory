@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; laziness or error handling incomplete
+    3: Meets the stated expectation
+    4: Clean, lazy design with precise explanation
+criteria:
+  - id: parsing-correctness
+    title: Parsing correctness
+    competency_id: python-generators
+    weight: 0.35
+    expectation: Valid lines produce accurate immutable LogEntry values and malformed lines produce MalformedLine values with reasons.
+  - id: laziness-and-memory
+    title: Laziness and bounded memory
+    competency_id: python-generators
+    weight: 0.30
+    expectation: The parser consumes lines on demand, works with infinite streams, and does not materialize the input.
+  - id: error-handling
+    title: Explicit error handling
+    competency_id: python-boundary-validation
+    weight: 0.20
+    expectation: Malformed input is reported per line without stopping the stream or raising.
+  - id: explanation
+    title: Explanation
+    competency_id: python-generators
+    weight: 0.15
+    expectation: Explains generator laziness, bounded memory, and malformed-line reporting.

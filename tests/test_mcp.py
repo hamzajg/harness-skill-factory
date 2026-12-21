@@ -200,10 +200,10 @@ def test_list_skills_returns_structured_summaries() -> None:
     assert [block.type for block in result.content] == ["text"]
     structured = result.structured_content
     assert structured is not None
-    assert structured["total"] == 1
+    assert structured["total"] == 2
     item = structured["items"][0]
     assert item["id"] == SKILL_ID
-    assert item["challenge_count"] == 3
+    assert item["challenge_count"] == 6
     # The structured payload and the text block agree.
     assert json.loads(result.content[0].text) == structured
 
@@ -294,7 +294,7 @@ def test_select_path_records_the_choice_without_creating_an_assignment() -> None
     selection = result.structured_content
     assert selection is not None
     assert selection["skill_id"] == SKILL_ID
-    assert selection["challenge_count"] == 3
+    assert selection["challenge_count"] == 6
     # Selecting a path is not a progression decision: no assignment exists yet.
     assert _runtime().progression_service().history() == ()
 
@@ -315,7 +315,7 @@ def test_start_challenge_bootstraps_without_any_cli_command() -> None:
 
     async def script(client: Client) -> Any:
         skills = await client.call_tool("hsf_list_skills", {})
-        assert skills.structured_content["total"] == 1
+        assert skills.structured_content["total"] == 2
         await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
         return await client.call_tool("hsf_start_challenge", {})
 

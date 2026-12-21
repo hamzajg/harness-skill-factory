@@ -19,6 +19,7 @@ from __future__ import annotations
 from hsf.ai import build_provider
 from hsf.application.ai import AiService
 from hsf.application.assessment import AssessmentService
+from hsf.application.export import ExportService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
 from hsf.application.storage import StorageService
@@ -114,6 +115,16 @@ class Runtime:
             SqliteSubmissionRepository(self._database),
         )
 
+    def export_service(self) -> ExportService:
+        """Return the read-only progress export use case for this home."""
+        return ExportService(
+            self.catalogue,
+            SqliteAssignmentRepository(self._database),
+            SqliteSubmissionRepository(self._database),
+            SqliteAssessmentRepository(self._database),
+            FileSystemArtifactStore(self._settings.artifacts_root),
+        )
+
     def assessment_service(self) -> AssessmentService:
         """Return the evidence-linked assessment use case for this home."""
         return AssessmentService(
@@ -121,6 +132,7 @@ class Runtime:
             SqliteSubmissionRepository(self._database),
             SqliteAssignmentRepository(self._database),
             SqliteAssessmentRepository(self._database),
+            artifacts=FileSystemArtifactStore(self._settings.artifacts_root),
         )
 
     def ai_service(self) -> AiService:

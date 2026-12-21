@@ -8,17 +8,19 @@ on parsing arguments and rendering results.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable
 
 from hsf.application.ai import AiService
 from hsf.application.assessment import AssessmentService
+from hsf.application.export import ExportService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
 from hsf.application.storage import StorageService
 from hsf.application.workspace import WorkspaceService
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ContentCatalogue
-from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, fail
+from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, EXIT_STATE_ERROR, fail
 from hsf.config.settings import ConfigurationError, load_settings
 from hsf.runtime import Runtime
 
@@ -33,7 +35,14 @@ def open_runtime() -> Runtime:
         settings = load_settings()
     except ConfigurationError as exc:
         fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
-    return Runtime(settings)
+    try:
+        return Runtime(settings)
+    except sqlite3.Error as exc:
+        fail(
+            f"Cannot open the local database at {settings.database_path}: {exc}. "
+            "The database may be corrupt or unreadable; move it aside to start from a fresh local state.",
+            code=EXIT_STATE_ERROR,
+        )
 
 
 def _with_content[T](build: Callable[[Runtime], T]) -> T:
@@ -66,6 +75,11 @@ def open_storage_service() -> StorageService:
     Storage reconciliation does not read content, so it never loads the catalogue.
     """
     return open_runtime().storage_service()
+
+
+def open_export_service() -> ExportService:
+    """Return the read-only progress export service for ``hsf export`` and ``hsf site``."""
+    return _with_content(Runtime.export_service)
 
 
 def open_assessment_service() -> AssessmentService:

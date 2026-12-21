@@ -34,7 +34,7 @@ import json
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -415,6 +415,8 @@ class AiService:
         context = self._context(submission_id)
         submission = self._require_submission(context)
         self._require_host_consent(consent, submission, context)
+        files = self._submission_files(submission)
+        evidence = self._evidence_for(submission)
         # Record the consent provenance the moment learner source is released. The
         # structured log stamps the time; only opaque identifiers and digests are
         # written, never submission content, a secret, or a filesystem path.
@@ -422,8 +424,6 @@ class AiService:
             "Released host-managed assessment package under consent: %s",
             _host_consent(submission, context).describe(),
         )
-        files = self._submission_files(submission)
-        evidence = self._evidence_for(submission)
         return AssessmentPackage(
             submission_id=submission.id,
             assignment_id=submission.assignment_id,
@@ -670,9 +670,11 @@ class AiService:
         total = 0
         with tempfile.TemporaryDirectory(prefix="hsf-ai-") as staging:
             target = Path(staging)
-            self._artifacts.restore(reference, target, expected_digest=submission.manifest_digest)
-            for entry in submission.files[:_MAX_FILES]:
-                source = target / entry.path
+            stored_files = self._artifacts.restore_verified(
+                reference, target, expected_digest=submission.manifest_digest
+            )
+            for entry in stored_files[:_MAX_FILES]:
+                source = target.joinpath(*PurePosixPath(entry.path).parts)
                 try:
                     raw = source.read_bytes()
                 except OSError:

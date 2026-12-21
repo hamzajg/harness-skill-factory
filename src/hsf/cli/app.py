@@ -49,6 +49,7 @@ from hsf.cli.console import (
     emit_json,
     fail,
 )
+from hsf.cli.export import export_progress, export_site
 from hsf.cli.mcp import mcp_app
 from hsf.cli.path import path_app
 from hsf.cli.serve import serve
@@ -83,6 +84,8 @@ app.add_typer(skills_app, name="skills")
 app.add_typer(path_app, name="path")
 app.add_typer(challenge_app, name="challenge")
 app.add_typer(storage_app, name="storage")
+app.command("export")(export_progress)
+app.command("site")(export_site)
 app.add_typer(mcp_app, name="mcp")
 app.command("serve")(serve)
 

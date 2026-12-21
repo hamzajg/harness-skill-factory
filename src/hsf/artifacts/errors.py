@@ -48,8 +48,11 @@ class ArtifactRestoreError(ArtifactError):
     """Raised when verified contents cannot be published into the restore target."""
 
 
-class UnsafeArtifactPathError(ArtifactError):
+class UnsafeArtifactPathError(ArtifactIntegrityError):
     """Raised when a path is absolute, traverses upward, or is otherwise unsupported."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, category="unsafe")
 
 
 __all__ = [

@@ -42,6 +42,9 @@ SKILL_ID = support.REAL_SKILL_ID
 FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
 THIRD = support.REAL_THIRD_CHALLENGE
+FOURTH = support.REAL_FOURTH_CHALLENGE
+FIFTH = support.REAL_FIFTH_CHALLENGE
+SIXTH = support.REAL_SIXTH_CHALLENGE
 
 #: The versioned endpoints M4.5 ships.
 EXPECTED_PATHS = {
@@ -196,17 +199,24 @@ def test_health_reports_a_stable_shape() -> None:
 def test_list_skills_returns_structured_summaries() -> None:
     client = _client(_runtime())
     body = client.get("/api/v1/skills").json()
-    assert body["total"] == 1
+    assert body["total"] == 2
     item = body["items"][0]
     assert item["id"] == SKILL_ID
-    assert item["challenge_count"] == 3
+    assert item["challenge_count"] == 6
 
 
 def test_get_skill_detail_lists_challenges() -> None:
     client = _client(_runtime())
     body = client.get(f"/api/v1/skills/{SKILL_ID}").json()
     assert body["id"] == SKILL_ID
-    assert [challenge["id"] for challenge in body["challenges"]] == [FIRST, SECOND, THIRD]
+    assert [challenge["id"] for challenge in body["challenges"]] == [
+        FIRST,
+        SECOND,
+        THIRD,
+        FOURTH,
+        FIFTH,
+        SIXTH,
+    ]
     assert body["progression_strategy"] == "ordered"
 
 

@@ -1,0 +1,45 @@
+id: read-code-002
+version: 1.0.0
+title: Follow Branches and Loops
+summary: Follow four snippets through branches, loops, and an early return, and record which lines run and how often.
+skill_id: programming-languages/code-reading
+sequence: 2
+difficulty: L1
+estimated_minutes: 20
+type: analysis
+objectives:
+  - Determine which branch of an if/elif/else runs for a given value.
+  - Count loop iterations and the number of times the loop body runs.
+  - Explain how a return statement stops a loop early.
+competencies:
+  - id: control-flow-reading
+    dimensions: [knowledge, application]
+prerequisites: [read-code-001]
+constraints:
+  - Do not run the snippets; trace the flow by hand.
+  - Give the iteration count and the final value for each loop.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: walkthrough
+    description: Complete walkthrough.md with the result, iteration counts, and executed lines for each snippet.
+    required: true
+    path: walkthrough.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, java, csharp, javascript, control-flow, loops, early-return]

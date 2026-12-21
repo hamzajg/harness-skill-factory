@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; edge cases or complexity reasoning missing
+    3: Meets the stated expectation
+    4: Clear, efficient implementation and precise analysis
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: algorithm-implementation
+    weight: 0.35
+    expectation: get and put work for inserts, updates, missing keys, capacity validation, and eviction order.
+  - id: constant-time-design
+    title: Constant-time data-structure design
+    competency_id: data-structure-selection
+    weight: 0.25
+    expectation: Uses a hash map plus linked ordering and avoids OrderedDict, lru_cache, and full scans.
+  - id: eviction-semantics
+    title: Recency and eviction semantics
+    competency_id: data-structure-selection
+    weight: 0.20
+    expectation: Reads and updates refresh recency, and the least recently used entry is evicted correctly.
+  - id: complexity-explanation
+    title: Complexity explanation
+    competency_id: algorithm-analysis
+    weight: 0.20
+    expectation: Explains O(1) operations, O(capacity) space, and the role of both structures.

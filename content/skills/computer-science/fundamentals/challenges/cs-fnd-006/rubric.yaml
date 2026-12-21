@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; one defect or root cause missing
+    3: Meets the stated expectation
+    4: Complete, minimal fix with clear root-cause analysis
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: algorithm-implementation
+    weight: 0.35
+    expectation: Returns unique values in first-seen order across repeated values and repeated calls without mutating input.
+  - id: performance-fix
+    title: Performance fix
+    competency_id: algorithm-analysis
+    weight: 0.25
+    expectation: Replaces the O(n^2) membership scan with an average O(n) hash-based solution.
+  - id: root-cause-analysis
+    title: Root-cause analysis
+    competency_id: algorithm-analysis
+    weight: 0.25
+    expectation: Explains the slow membership scan, the ordering bug, and the shared-state bug with evidence.
+  - id: minimal-fix
+    title: Minimal, correct fix
+    competency_id: algorithm-implementation
+    weight: 0.15
+    expectation: Keeps the required signature and fixes all defects without unrelated changes.

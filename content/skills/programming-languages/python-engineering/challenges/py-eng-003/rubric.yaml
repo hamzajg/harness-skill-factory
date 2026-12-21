@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; validation rules or error clarity incomplete
+    3: Meets the stated expectation
+    4: Strict, clear validator with precise error handling and immutable output
+criteria:
+  - id: validation-correctness
+    title: Validation correctness
+    competency_id: python-boundary-validation
+    weight: 0.35
+    expectation: Accepts valid mappings and rejects missing, unknown, and wrong-typed fields, including booleans for priority.
+  - id: error-quality
+    title: Actionable errors
+    competency_id: python-boundary-validation
+    weight: 0.25
+    expectation: Raises ContractError naming the offending field with a clear reason.
+  - id: immutability-and-safety
+    title: Immutability and input safety
+    competency_id: python-boundary-validation
+    weight: 0.25
+    expectation: Returns frozen TaskSpec values with tuple tags and does not mutate the input mapping.
+  - id: explanation
+    title: Explanation
+    competency_id: python-boundary-validation
+    weight: 0.15
+    expectation: Explains validation order, error design, and immutable boundary types.

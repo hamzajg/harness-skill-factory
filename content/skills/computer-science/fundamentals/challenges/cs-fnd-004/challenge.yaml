@@ -1,0 +1,63 @@
+id: cs-fnd-004
+version: 1.0.0
+title: Binary Search & Invariants
+summary: Implement iterative binary search returning the first matching index in a sorted list and state its loop invariant.
+skill_id: computer-science/fundamentals
+sequence: 4
+difficulty: L2
+estimated_minutes: 40
+type: code
+objectives:
+  - Implement iterative binary search in O(log n) time and O(1) auxiliary space.
+  - Return the leftmost (first) matching index when duplicates are present.
+  - State and preserve the loop invariant that proves termination and correctness.
+competencies:
+  - id: algorithm-implementation
+    dimensions: [knowledge, implementation, application]
+  - id: algorithm-analysis
+    dimensions: [knowledge, application]
+prerequisites: [cs-fnd-002]
+constraints:
+  - Preserve the function signature in starter/solution.py.
+  - Do not use bisect, list.index(), membership search, or a linear scan.
+  - Must handle empty lists, single-element lists, duplicates, and missing targets without mutating input.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Complete binary_search_first in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: invariant-explanation
+    description: Document the loop invariant, termination argument, and complexity in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [binary-search-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [binary-search, loop-invariants, arrays, python]

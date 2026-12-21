@@ -1,87 +1,108 @@
-"""Build application services from resolved local settings for CLI commands.
+"""Build application services for CLI commands from the shared runtime.
 
-This is the single place the CLI turns configuration and the on-disk catalogue
-into the application services. Failures are mapped to the shared exit codes so
-commands stay focused on their own output.
+This is the CLI's thin adapter over the composition root in :mod:`hsf.runtime`.
+It resolves configuration, constructs the runtime, and translates configuration
+and content failures into the shared exit codes, so command handlers stay focused
+on parsing arguments and rendering results.
 """
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
+
+from hsf.application.ai import AiService
+from hsf.application.assessment import AssessmentService
+from hsf.application.export import ExportService
 from hsf.application.practice import PracticeService
 from hsf.application.service import ProgressionService
+from hsf.application.storage import StorageService
 from hsf.application.workspace import WorkspaceService
 from hsf.catalogue.errors import CatalogueError
 from hsf.catalogue.repository import ContentCatalogue
-from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, fail
-from hsf.config.settings import ConfigurationError, Settings, load_settings
-from hsf.persistence.assignments import SqliteAssignmentRepository, SqlitePathRepository
-from hsf.persistence.database import Database
-from hsf.persistence.state import SqliteLocalStateRepository
-from hsf.persistence.submissions import SqliteSubmissionRepository
-from hsf.presentation.renderer import ChallengeRenderer
-from hsf.runner.adapters import default_registry
-from hsf.runner.service import EvaluationService
-from hsf.submission.capture import SubmissionCapture
-from hsf.workspace.provisioner import WorkspaceProvisioner
+from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_CONTENT_ERROR, EXIT_STATE_ERROR, fail
+from hsf.config.settings import ConfigurationError, load_settings
+from hsf.runtime import Runtime
 
 
-def _resolve() -> tuple[Settings, ContentCatalogue, Database]:
+def open_runtime() -> Runtime:
+    """Return the shared runtime for the current environment.
+
+    A configuration error exits with ``EXIT_CONFIGURATION_ERROR`` before any use
+    case runs.
+    """
     try:
         settings = load_settings()
     except ConfigurationError as exc:
         fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
     try:
-        catalogue = ContentCatalogue.load(settings.content_root)
+        return Runtime(settings)
+    except sqlite3.Error as exc:
+        fail(
+            f"Cannot open the local database at {settings.database_path}: {exc}. "
+            "The database may be corrupt or unreadable; move it aside to start from a fresh local state.",
+            code=EXIT_STATE_ERROR,
+        )
+
+
+def _with_content[T](build: Callable[[Runtime], T]) -> T:
+    """Build a content-dependent value, mapping a catalogue failure to an exit code."""
+    runtime = open_runtime()
+    try:
+        return build(runtime)
     except CatalogueError as exc:
         fail(str(exc), code=EXIT_CONTENT_ERROR)
-
-    database = Database(settings.database_path)
-    database.apply_migrations()
-    return settings, catalogue, database
 
 
 def open_service() -> ProgressionService:
     """Return a progression service for the challenge engine commands."""
-    settings, catalogue, database = _resolve()
-    return ProgressionService(
-        catalogue,
-        SqlitePathRepository(database),
-        SqliteAssignmentRepository(database),
-        settings.workspace_root,
-    )
+    return _with_content(Runtime.progression_service)
 
 
 def open_workspace_service() -> WorkspaceService:
     """Return a workspace service for provisioning and the presentation page."""
-    settings, catalogue, database = _resolve()
-    progression = ProgressionService(
-        catalogue,
-        SqlitePathRepository(database),
-        SqliteAssignmentRepository(database),
-        settings.workspace_root,
-    )
-    return WorkspaceService(
-        catalogue,
-        progression,
-        WorkspaceProvisioner(settings.workspace_root),
-        ChallengeRenderer(),
-    )
+    return _with_content(Runtime.workspace_service)
 
 
 def open_practice_service() -> PracticeService:
     """Return a practice service for running checks and capturing submissions."""
-    settings, catalogue, database = _resolve()
-    progression = ProgressionService(
-        catalogue,
-        SqlitePathRepository(database),
-        SqliteAssignmentRepository(database),
-        settings.workspace_root,
-    )
-    return PracticeService(
-        progression,
-        EvaluationService(catalogue, default_registry(), settings.workspace_root),
-        SubmissionCapture(settings.workspace_root),
-        SqliteSubmissionRepository(database),
-        SqliteAssignmentRepository(database),
-        SqliteLocalStateRepository(database),
-    )
+    return _with_content(Runtime.practice_service)
+
+
+def open_storage_service() -> StorageService:
+    """Return a storage service for verifying and recovering submission artifacts.
+
+    Storage reconciliation does not read content, so it never loads the catalogue.
+    """
+    return open_runtime().storage_service()
+
+
+def open_export_service() -> ExportService:
+    """Return the read-only progress export service for ``hsf export`` and ``hsf site``."""
+    return _with_content(Runtime.export_service)
+
+
+def open_assessment_service() -> AssessmentService:
+    """Return an assessment service for reviewing submissions and reading reports."""
+    return _with_content(Runtime.assessment_service)
+
+
+def open_ai_service() -> AiService:
+    """Return the optional AI capability service for mentor, hint, and review --ai.
+
+    A misconfigured provider is reported as a configuration error; a content
+    failure keeps the content exit code. The service is returned even when no
+    provider is configured, so the deterministic workflows are unaffected.
+    """
+    runtime = open_runtime()
+    try:
+        return runtime.ai_service()
+    except CatalogueError as exc:
+        fail(str(exc), code=EXIT_CONTENT_ERROR)
+    except ConfigurationError as exc:
+        fail(str(exc), code=EXIT_CONFIGURATION_ERROR)
+
+
+def load_catalogue() -> ContentCatalogue:
+    """Return the validated content catalogue for the read-only browse commands."""
+    return _with_content(lambda runtime: runtime.catalogue)

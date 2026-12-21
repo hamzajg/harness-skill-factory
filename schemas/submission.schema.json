@@ -35,6 +35,19 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
+    "manifest_digest": {
+      "description": "Digest of the captured learner file set (the snapshot identity), distinct from the challenge content digest.",
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "artifact_reference": {
+      "description": "Store-relative reference to the immutable artifact holding the captured file contents.",
+      "type": ["string", "null"]
+    },
+    "recoverable": {
+      "description": "True only when the captured contents are present in the artifact store. Legacy snapshots captured before artifact storage are false.",
+      "type": "boolean"
+    },
     "submitted_at": {
       "type": "string",
       "format": "date-time"
@@ -61,24 +74,6 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           }
-        }
-      }
-    },
-    "git": {
-      "type": [
-        "object",
-        "null"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "commit": {
-          "type": "string"
-        },
-        "branch": {
-          "type": "string"
-        },
-        "dirty": {
-          "type": "boolean"
         }
       }
     },

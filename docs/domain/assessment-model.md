@@ -24,7 +24,7 @@ The rubric is the single source of weighting. Each criterion declares a `weight`
 - `pass_threshold` is optional. When present it is compared against that weighted mean.
 - A criterion marked `not_assessed` is excluded from both the numerator and the denominator. It is never counted as zero, and a missing deliverable or a check that was not run must not be scored as failure.
 - A pass may only be reported when every criterion has been assessed and the weighted mean meets the threshold. When coverage is incomplete, the verdict is `insufficient_evidence`; when the assessed criteria fall below the threshold, the verdict is `needs_revision`.
-- Competency-level results are a reporting rollup derived by grouping criteria by `competency_id` and summing their weights. Nothing declares competency weighting a second time.
+- Competency-level results are a reporting rollup derived by grouping criteria by `competency_id` and summing their weights. Nothing declares competency weighting a second time. A competency with no assessed criterion reports its `weighted_mean` as `null`, never as `0.0`, so missing evidence is never read as a zero.
 
 ## Reassessment
 

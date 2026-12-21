@@ -1,0 +1,62 @@
+id: py-eng-003
+version: 1.0.0
+title: Typed Contract & Boundary Validator
+summary: Validate untrusted mapping input into a strict immutable TaskSpec with actionable field errors.
+skill_id: programming-languages/python-engineering
+sequence: 3
+difficulty: L3
+estimated_minutes: 55
+type: code
+objectives:
+  - Validate untrusted mapping input at the boundary before constructing a domain type.
+  - Reject unknown fields, missing fields, wrong types, and invalid values with actionable errors.
+  - Return a frozen domain value with immutable collection fields.
+  - Avoid common Python type traps such as bool being a subclass of int.
+competencies:
+  - id: python-boundary-validation
+    dimensions: [knowledge, implementation, application, judgment]
+prerequisites: [py-eng-001]
+constraints:
+  - Preserve the TaskSpec and ContractError declarations and the parse_task_spec signature.
+  - Do not add third-party validation libraries.
+  - Do not mutate the input mapping.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Implement parse_task_spec in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain the validation rules, error design, and immutability choices in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [task-spec-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, validation, dataclasses, typing, boundary]

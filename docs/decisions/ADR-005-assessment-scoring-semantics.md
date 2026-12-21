@@ -21,5 +21,5 @@ Separately, `pass_threshold` was a single scalar on a multi-criteria rubric, and
 
 - The challenge manifest and the rubric cannot disagree about competency weighting.
 - Competency-level results become a pure derivation, which makes them safe to recompute or backfill.
-- Rubric authors must keep criterion weights summing to `1.0`. This is a documented content rule rather than a schema-enforced one, because the seed has no rubric schema (see follow-up).
-- Follow-up: add `schemas/rubric.schema.json` encoding the `weight`, `competency_id`, and scale rules, and add a competency rollup to the assessment record once M5 stores it.
+- Rubric authors must keep criterion weights summing to `1.0`. `schemas/rubric.schema.json` validates the per-criterion `weight`, `competency_id`, and scale rules; because the weights' sum is a cross-field rule that JSON Schema cannot express, the catalogue loader enforces it at load time.
+- Implemented in M5: the rubric schema exists, and the assessment record carries a competency rollup derived from criterion results. A competency with no assessed criterion reports no mean (`null`) rather than `0.0`, so missing evidence is never read as a zero.

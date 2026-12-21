@@ -9,9 +9,10 @@ models are constructed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 Dimension = Literal["knowledge", "implementation", "application", "judgment"]
 PracticeMode = Literal["pure-craft", "ai-mentor", "engineering-review"]
@@ -27,6 +28,7 @@ ChallengeType = Literal[
 ]
 ProgressionStrategy = Literal["ordered", "prerequisite-based"]
 ExecutionMode = Literal["manual", "adapter"]
+Ecosystem = Literal["python", "java-maven", "java-gradle", "dotnet", "node"]
 ChecksSource = Literal["canonical", "workspace"]
 UnlockPolicy = Literal["attempted", "completed", "passed"]
 ImplementationGeneration = Literal["forbidden", "allowed", "not-applicable"]
@@ -110,6 +112,14 @@ class Deliverable(_ContentModel):
     format: str | None = None
 
 
+class Environment(_ContentModel):
+    """Declared project environment and adapter-owned build phases (ADR-008)."""
+
+    ecosystem: Ecosystem
+    toolchain_version: str | None = None
+    offline: bool = True
+
+
 class Execution(_ContentModel):
     """Declared execution/check configuration, if the challenge has any."""
 
@@ -120,6 +130,16 @@ class Execution(_ContentModel):
     timeout_seconds: int | None = None
     requires_consent: bool | None = None
 
+    def declares_runnable_checks(self) -> bool:
+        """Whether this challenge can actually run automated checks.
+
+        Runnable requires the ``adapter`` execution mode, an allow-listed adapter,
+        and at least one declared check. Evaluation, practice, and the MCP surface
+        all consult this single predicate, so they cannot disagree about whether a
+        challenge is runnable.
+        """
+        return self.mode == "adapter" and bool(self.adapter) and bool(self.checks)
+
 
 class AssessmentPolicy(_ContentModel):
     """The rubric and pass policy for a challenge."""
@@ -128,6 +148,47 @@ class AssessmentPolicy(_ContentModel):
     automated_checks: tuple[str, ...] = ()
     pass_threshold: float | None = None
     pass_required_for_completion: bool | None = None
+
+
+class RubricScale(_ContentModel):
+    """The numeric scale a rubric's criterion scores use.
+
+    ``labels`` is normalised from the YAML mapping into ordered level/label pairs
+    so the model stays immutable and hashable.
+    """
+
+    min: int
+    max: int
+    labels: tuple[tuple[int, str], ...] = ()
+
+    @field_validator("labels", mode="before")
+    @classmethod
+    def _coerce_labels(cls, value: object) -> object:
+        if isinstance(value, Mapping):
+            return tuple(sorted((int(level), str(label)) for level, label in value.items()))
+        return value
+
+
+class RubricCriterion(_ContentModel):
+    """One scored criterion: what is judged, its competency, and its weight share."""
+
+    id: str
+    title: str
+    competency_id: str
+    weight: float
+    expectation: str
+
+
+class Rubric(_ContentModel):
+    """The single source of a challenge's criterion weighting (ADR-005).
+
+    Criterion weights sum to ``1.0``; the loader enforces that cross-field rule
+    because JSON Schema cannot express it.
+    """
+
+    version: str
+    scale: RubricScale
+    criteria: tuple[RubricCriterion, ...]
 
 
 class Challenge(_ContentModel):
@@ -151,6 +212,7 @@ class Challenge(_ContentModel):
     languages: tuple[str, ...] = ()
     deliverables: tuple[Deliverable, ...]
     assets: tuple[str, ...] = ()
+    environment: Environment | None = None
     execution: Execution | None = None
     assessment: AssessmentPolicy
     progression: ChallengeProgression | None = None
@@ -170,12 +232,17 @@ __all__ = [
     "Deliverable",
     "Difficulty",
     "Dimension",
+    "Ecosystem",
+    "Environment",
     "Execution",
     "ExecutionMode",
     "HintLevel",
     "ImplementationGeneration",
     "PracticeMode",
     "ProgressionStrategy",
+    "Rubric",
+    "RubricCriterion",
+    "RubricScale",
     "Skill",
     "SkillCompetency",
     "SkillProgression",

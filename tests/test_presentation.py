@@ -74,6 +74,20 @@ def test_render_omits_problem_section_when_not_declared(tmp_path: Path) -> None:
     assert "<h2>Problem</h2>" not in page.path.read_text(encoding="utf-8")
 
 
+def test_render_declares_explicit_readable_code_colors(tmp_path: Path, catalogue: ContentCatalogue) -> None:
+    record = catalogue.get_challenge(REAL_CHALLENGE_ID)
+    skill = catalogue.get_skill(support.REAL_SKILL_ID)
+    assignment = support.make_assignment(tmp_path / "ws" / "asg-test")
+    output = tmp_path / "challenge.html"
+
+    ChallengeRenderer().render(skill=skill, challenge=record, assignment=assignment, output=output)
+
+    html = output.read_text(encoding="utf-8")
+    assert "color-scheme: light;" in html
+    assert "pre { background: #f6f7f9; color: #111827;" in html
+    assert "code { background: #eef0f3; color: #111827;" in html
+
+
 def test_raw_html_in_markdown_is_escaped(tmp_path: Path) -> None:
     problem = "Intro.\n\n<script>alert('x')</script>\n\n```html\n<script>evil()</script>\n```\n"
     root = support.write_demo_catalogue(tmp_path / "content", problem=problem)

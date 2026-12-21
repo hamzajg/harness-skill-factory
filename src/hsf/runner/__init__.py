@@ -5,6 +5,7 @@ from __future__ import annotations
 from hsf.runner.adapters import (
     MAX_OUTPUT_CHARS,
     CheckOutcome,
+    JavaMavenJunitAdapter,
     PythonPytestAdapter,
     RunnerAdapter,
     RunnerRegistry,
@@ -28,6 +29,7 @@ __all__ = [
     "ConsentRequiredError",
     "EvaluationService",
     "EvaluationTarget",
+    "JavaMavenJunitAdapter",
     "PythonPytestAdapter",
     "RunnerAdapter",
     "RunnerError",

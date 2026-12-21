@@ -1,0 +1,48 @@
+id: read-code-004
+version: 1.0.0
+title: Match Fragments to Growth Rates
+summary: Classify five small fragments as O(1), O(n), O(n^2), or O(log n) and justify each label with an operation count.
+skill_id: programming-languages/code-reading
+sequence: 4
+difficulty: L1
+estimated_minutes: 25
+type: analysis
+objectives:
+  - Match each fragment to a growth label from its dominant operation count.
+  - Explain why an early return changes best-case time but not worst-case time.
+  - State the assumptions used for comparisons and indexing costs.
+competencies:
+  - id: operation-counting
+    dimensions: [knowledge, application, judgment]
+  - id: control-flow-reading
+    dimensions: [knowledge, application]
+prerequisites: [read-code-003]
+constraints:
+  - Justify every label with a count or a dominant operation, not only the label.
+  - Classify the worst case for every fragment.
+  - State assumptions about constant-time operations and input size.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: growth
+    description: Complete growth.md with a label, justification, and a note on doubling n for each fragment.
+    required: true
+    path: growth.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, java, csharp, javascript, big-o, complexity, code-reading]

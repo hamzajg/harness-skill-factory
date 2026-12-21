@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harness-skill-factory.dev/schemas/rubric.schema.json",
+  "title": "HSF Rubric",
+  "description": "A challenge's assessment rubric. Weights are declared once here (ADR-005). Each criterion names the competency it evidences and the challenge declares one rubric.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "scale",
+    "criteria"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "labels": {
+          "description": "Optional human-readable anchor text per scale level.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "competency_id",
+          "weight",
+          "expectation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "competency_id": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          },
+          "expectation": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+id: read-code-003
+version: 1.0.0
+title: Count the Operations
+summary: Count how many times a marked line runs for small input sizes and write a formula in n for each snippet.
+skill_id: programming-languages/code-reading
+sequence: 3
+difficulty: L1
+estimated_minutes: 20
+type: analysis
+objectives:
+  - Choose one line to count and state its exact count for n = 4 and n = 8.
+  - Write a formula in n for sequential loops, nested loops, and a halving loop.
+  - Explain the difference between a linear scan and a pair of scans in a row.
+competencies:
+  - id: operation-counting
+    dimensions: [knowledge, application, judgment]
+prerequisites: [read-code-002]
+constraints:
+  - State exactly which line you count in each snippet.
+  - Show the arithmetic for n = 4 and n = 8 before giving the formula.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: counts
+    description: Complete counts.md with a table of counts and a formula in n for each snippet.
+    required: true
+    path: counts.md
+    format: markdown
+assets:
+  - problem.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, java, csharp, javascript, operation-counting, loops, complexity]

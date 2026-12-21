@@ -9,7 +9,8 @@ persistence arrives with the milestones that own those contracts.
 from __future__ import annotations
 
 import sqlite3
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,11 @@ from hsf.diagnostics import get_logger
 MIGRATIONS_DIRNAME: Final = "migrations"
 MIGRATIONS_TABLE: Final = "schema_migrations"
 _MIGRATIONS_GLOB: Final = "*.sql"
+
+#: Milliseconds a connection waits for a held write lock before raising. Without
+#: this, a short-lived CLI write racing a long-running ``serve``/``mcp`` write
+#: fails immediately with ``database is locked``.
+BUSY_TIMEOUT_MS: Final = 5000
 
 logger = get_logger(__name__)
 
@@ -68,15 +74,48 @@ class Database:
         return self._path
 
     def connect(self) -> sqlite3.Connection:
-        """Open a connection, creating the parent directory if needed."""
+        """Open a connection, creating the parent directory if needed.
+
+        The connection waits for a held write lock instead of failing at once, and
+        WAL journalling lets the long-running ``serve``/``mcp`` processes read
+        concurrently with short-lived CLI writes.
+        """
         self._path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self._path)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Run related writes through one connection, committing or rolling back together.
+
+        Every write made through the yielded connection is committed as a single
+        unit: if the block raises, the whole transaction is rolled back so a
+        multi-table learner-state update can never be left half-applied. The
+        connection is always closed. Callers that touch several tables
+        consistently (for example persisting a submission and advancing its
+        assignment) must use this rather than opening one connection per write.
+        """
+        connection = self.connect()
+        try:
+            yield connection
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def apply_migrations(self) -> list[str]:
-        """Apply pending migrations and return the versions applied by this call."""
+        """Apply pending migrations and return the versions applied by this call.
+
+        Each migration runs in its own transaction together with its
+        ``schema_migrations`` row. A failing migration is rolled back completely
+        so it cannot leave a half-applied schema that blocks the next attempt.
+        """
         newly_applied: list[str] = []
         with closing(self.connect()) as connection:
             self._ensure_bookkeeping(connection)
@@ -84,13 +123,21 @@ class Database:
             for migration in load_migrations():
                 if migration.version in applied:
                     continue
-                connection.executescript(migration.path.read_text(encoding="utf-8"))
-                connection.execute(
-                    f"INSERT INTO {MIGRATIONS_TABLE} (version, applied_at) VALUES (?, ?)",
-                    (migration.version, _now()),
-                )
+                script = migration.path.read_text(encoding="utf-8")
+                try:
+                    # The migration files contain plain statements without
+                    # transaction control, so the explicit BEGIN below gives the
+                    # whole script and its bookkeeping row one atomic unit.
+                    connection.executescript(f"BEGIN IMMEDIATE;\n{script}")
+                    connection.execute(
+                        f"INSERT INTO {MIGRATIONS_TABLE} (version, applied_at) VALUES (?, ?)",
+                        (migration.version, _now()),
+                    )
+                    connection.commit()
+                except BaseException:
+                    connection.rollback()
+                    raise
                 newly_applied.append(migration.version)
-            connection.commit()
         return newly_applied
 
     def applied_versions(self) -> list[str]:

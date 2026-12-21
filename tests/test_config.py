@@ -62,7 +62,8 @@ def test_explicit_config_path_is_honoured(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("value", ["verbose", "TRACE", "10"])
-def test_invalid_log_level_is_rejected(value: str) -> None:
+def test_invalid_log_level_is_rejected(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
     with pytest.raises(ConfigurationError, match="HSF_LOG_LEVEL"):
         load_settings({"HSF_LOG_LEVEL": value})
 

@@ -1,0 +1,39 @@
+id: programming-languages/code-reading
+version: 0.1.0
+title: "Revisit Code Reading: Check Fundamentals and Build Competence"
+description: "Revisit entry-level code reading across Python, Java, C#, and JavaScript: trace statements, follow control flow, count operations, and check the fundamentals before moving on to Big O analysis."
+domain: programming-languages
+target_audience: Learners who can write basic Python, Java, C#, or JavaScript and want to revisit code reading, check the fundamentals, and build competence in explaining what each statement does.
+prerequisites: []
+learning_outcomes:
+  - Trace the value of each variable after every statement in a short Python, Java, C#, or JavaScript snippet.
+  - Follow branches, loops, and early returns and count how many times each line runs in Python, Java, C#, or JavaScript.
+  - Count operations for simple loops and write the count as a formula in n.
+  - Match simple fragments to O(1), O(n), O(n^2), and O(log n) growth with a counting justification.
+  - Translate a described trace into small, tested functions, using Python for the coding task and reading snippets in Python, Java, C#, and JavaScript.
+competencies:
+  - id: statement-tracing
+    title: Statement tracing
+    description: Read one statement at a time and state the value and type of each variable in Python, Java, C#, or JavaScript.
+    dimensions: [knowledge, application]
+  - id: control-flow-reading
+    title: Control-flow reading
+    description: Follow branches, loops, and early returns and count iterations in Python, Java, C#, or JavaScript.
+    dimensions: [knowledge, application]
+  - id: operation-counting
+    title: Operation counting
+    description: Count how often key lines run and relate the count to input size, independent of the language.
+    dimensions: [knowledge, application, judgment]
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+languages: [python, java, csharp, javascript]
+challenge_ids:
+  - read-code-001
+  - read-code-002
+  - read-code-003
+  - read-code-004
+  - read-code-005
+progression:
+  strategy: ordered
+  allow_continue_after_needs_revision: true
+  require_pass_to_unlock: false
+tags: [python, java, csharp, javascript, code-reading, tracing, loops, complexity, foundations]

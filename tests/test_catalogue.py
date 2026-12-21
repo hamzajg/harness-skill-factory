@@ -80,11 +80,31 @@ def _write_skill_at(root: Path, relative_id: str, manifest: dict[str, object]) -
     return skill_dir
 
 
-def _place_challenge(skill_dir: Path, dir_name: str, manifest: dict[str, object]) -> None:
+def _rubric_manifest(**overrides: object) -> dict[str, object]:
+    manifest: dict[str, object] = {
+        "version": "1.0.0",
+        "scale": {"min": 0, "max": 4},
+        "criteria": [
+            {
+                "id": "criterion-one",
+                "title": "Criterion one",
+                "competency_id": "c1",
+                "weight": 1.0,
+                "expectation": "Meets the stated expectation.",
+            }
+        ],
+    }
+    manifest.update(overrides)
+    return manifest
+
+
+def _place_challenge(
+    skill_dir: Path, dir_name: str, manifest: dict[str, object], *, rubric: dict[str, object] | None = None
+) -> None:
     challenge_dir = skill_dir / "challenges" / dir_name
     _dump(challenge_dir / "challenge.yaml", manifest)
     _write(challenge_dir / "problem.md", "Problem statement.\n")
-    _write(challenge_dir / "rubric.yaml", "criteria: []\n")
+    _dump(challenge_dir / "rubric.yaml", _rubric_manifest() if rubric is None else rubric)
 
 
 def _build(
@@ -105,7 +125,58 @@ def test_loads_the_published_catalogue() -> None:
     assert skill.title == "Computer Science Fundamentals"
     assert skill.domain == "computer-science"
     challenge_ids = [record.challenge.id for record in catalogue.list_challenges(skill.id)]
-    assert challenge_ids == ["cs-fnd-001", "cs-fnd-002", "cs-fnd-003"]
+    assert challenge_ids == [
+        "cs-fnd-001",
+        "cs-fnd-002",
+        "cs-fnd-003",
+        "cs-fnd-004",
+        "cs-fnd-005",
+        "cs-fnd-006",
+    ]
+
+
+def test_loads_all_published_skills() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    assert [skill.id for skill in catalogue.list_skills()] == [
+        "computer-science/fundamentals",
+        "programming-languages/code-reading",
+        "programming-languages/python-engineering",
+    ]
+    code_reading = [record.challenge.id for record in catalogue.list_challenges("programming-languages/code-reading")]
+    assert code_reading == [
+        "read-code-001",
+        "read-code-002",
+        "read-code-003",
+        "read-code-004",
+        "read-code-005",
+    ]
+    python = [record.challenge.id for record in catalogue.list_challenges("programming-languages/python-engineering")]
+    assert python == ["py-eng-001", "py-eng-002", "py-eng-003", "py-eng-004"]
+
+
+def test_code_reading_path_is_entry_level_and_starts_with_tracing() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    records = catalogue.list_challenges("programming-languages/code-reading")
+    assert all(record.challenge.difficulty == "L1" for record in records)
+    first = records[0]
+    assert first.challenge.title == "Trace Statements One Line at a Time"
+    assert "problem.md" in first.content_files
+    assert "rubric.yaml" in first.content_files
+
+
+def test_code_reading_runner_challenge_declares_canonical_checks() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    record = catalogue.get_challenge("read-code-005")
+    execution = record.challenge.execution
+    assert execution is not None
+    assert execution.mode == "adapter"
+    assert execution.adapter == "python-pytest"
+    assert execution.checks_source == "canonical"
+    assert execution.checks == ("tests/test_solution.py",)
+    assert "tests/test_solution.py" in record.content_files
 
 
 def test_challenge_ids_are_ordered_by_sequence() -> None:
@@ -122,6 +193,68 @@ def test_challenge_record_exposes_declared_content_files() -> None:
     assert "problem.md" in record.content_files
     assert "tests/test_solution.py" in record.content_files
     assert "rubric.yaml" in record.content_files
+
+
+def test_challenge_record_exposes_the_loaded_rubric() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    record = catalogue.get_challenge("cs-fnd-002")
+    assert record.rubric.version == "1.0.0"
+    assert record.rubric.scale.min == 0
+    assert record.rubric.scale.max == 4
+    assert [criterion.id for criterion in record.rubric.criteria] == [
+        "functional-correctness",
+        "implementation-constraints",
+        "complexity-analysis",
+        "testing-and-explanation",
+    ]
+    assert len(record.rubric_digest) == 64
+
+
+def test_rubric_digest_is_stable_across_loads() -> None:
+    first = ContentCatalogue.load(resources.content_root()).get_challenge("cs-fnd-002").rubric_digest
+    second = ContentCatalogue.load(resources.content_root()).get_challenge("cs-fnd-002").rubric_digest
+
+    assert first == second
+
+
+def test_rubric_weights_must_sum_to_one(tmp_path: Path) -> None:
+    skill_dir = _write_skill_at(tmp_path, "demo/basics", _skill_manifest())
+    rubric = _rubric_manifest(
+        criteria=[
+            {
+                "id": "criterion-one",
+                "title": "Criterion one",
+                "competency_id": "c1",
+                "weight": 0.5,
+                "expectation": "Meets the stated expectation.",
+            }
+        ]
+    )
+    _place_challenge(skill_dir, "ch-001", _challenge_manifest(), rubric=rubric)
+
+    with pytest.raises(ContentValidationError, match=r"must sum to 1\.0"):
+        ContentCatalogue.load(tmp_path)
+
+
+def test_rubric_rejects_an_unknown_criterion_field(tmp_path: Path) -> None:
+    skill_dir = _write_skill_at(tmp_path, "demo/basics", _skill_manifest())
+    rubric = _rubric_manifest(
+        criteria=[
+            {
+                "id": "criterion-one",
+                "title": "Criterion one",
+                "competency_id": "c1",
+                "weight": 1.0,
+                "expectation": "Meets the stated expectation.",
+                "unexpected": "not allowed",
+            }
+        ]
+    )
+    _place_challenge(skill_dir, "ch-001", _challenge_manifest(), rubric=rubric)
+
+    with pytest.raises(ContentValidationError, match="does not satisfy HSF Rubric"):
+        ContentCatalogue.load(tmp_path)
 
 
 def test_get_skill_reports_unknown_id() -> None:

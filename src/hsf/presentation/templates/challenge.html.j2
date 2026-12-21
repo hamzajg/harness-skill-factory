@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ challenge.title }} · {{ skill.title }}</title>
 <style>
-  :root { color-scheme: light dark; }
+  :root { color-scheme: light; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     line-height: 1.55;
     max-width: 52rem;
     margin: 0 auto;
     padding: 2rem 1.25rem 4rem;
+    color: #111827;
+    background: #ffffff;
   }
   header { border-bottom: 1px solid #e5e7eb; padding-bottom: 1rem; }
   .skill { margin: 0; color: #6b7280; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -31,9 +33,31 @@
   section { margin-top: 2rem; }
   h2 { border-bottom: 1px solid #eef0f3; padding-bottom: 0.25rem; }
   code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; }
-  pre { background: #f6f7f9; padding: 0.75rem 1rem; border-radius: 0.5rem; overflow-x: auto; }
-  code { background: #eef0f3; padding: 0.1rem 0.3rem; border-radius: 0.25rem; }
+  pre { background: #f6f7f9; color: #111827; padding: 0.75rem 1rem; border-radius: 0.5rem; overflow-x: auto; }
+  code { background: #eef0f3; color: #111827; padding: 0.1rem 0.3rem; border-radius: 0.25rem; }
   pre code { background: none; padding: 0; }
+  .code-tabs { margin: 1rem 0; }
+  .code-tabs input { display: none; }
+  .code-tabs label {
+    display: inline-block;
+    margin-right: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-bottom: none;
+    border-radius: 0.4rem 0.4rem 0 0;
+    background: #eef0f3;
+    color: #374151;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .code-tabs input:checked + label {
+    background: #f6f7f9;
+    color: #111827;
+    font-weight: 600;
+  }
+  .code-tabs__panel { display: none; }
+  .code-tabs input:checked + label + .code-tabs__panel { display: block; }
+  .code-tabs__panel pre { margin-top: 0; border-radius: 0 0.4rem 0.4rem 0.4rem; }
   .deliverable.required::after { content: " (required)"; color: #b91c1c; font-weight: 600; }
   footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 0.8rem; }
 </style>

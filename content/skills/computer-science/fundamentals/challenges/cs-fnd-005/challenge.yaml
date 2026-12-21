@@ -1,0 +1,67 @@
+id: cs-fnd-005
+version: 1.0.0
+title: Build a Bounded LRU Cache
+summary: Implement a fixed-capacity least-recently-used cache with O(1) get and put using a hash map plus linked ordering.
+skill_id: computer-science/fundamentals
+sequence: 5
+difficulty: L3
+estimated_minutes: 60
+type: code
+objectives:
+  - Combine a hash map with a doubly linked ordering structure to achieve O(1) get and put.
+  - Evict the least recently used entry when capacity is exceeded.
+  - Refresh recency on both reads and writes, including updates to existing keys.
+  - Reason about why both operations are constant time.
+competencies:
+  - id: data-structure-selection
+    dimensions: [knowledge, implementation, application]
+  - id: algorithm-implementation
+    dimensions: [implementation, application]
+  - id: algorithm-analysis
+    dimensions: [knowledge, judgment]
+prerequisites: [cs-fnd-002]
+constraints:
+  - Preserve the LRUCache class and method signatures in starter/solution.py.
+  - Do not use collections.OrderedDict, functools.lru_cache, or third-party cache libraries.
+  - get and put must run in O(1) average time and O(capacity) space.
+  - A capacity below 1 must raise ValueError.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Complete the LRUCache class in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: explanation
+    description: Explain the data structures, O(1) operations, and eviction semantics in explanation.md.
+    required: true
+    path: explanation.md
+    format: markdown
+assets:
+  - problem.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [lru-cache-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [lru-cache, hash-map, linked-list, python]

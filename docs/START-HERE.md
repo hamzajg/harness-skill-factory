@@ -1,11 +1,11 @@
 # Start here: repository orientation
 
-This seed has four layers:
+This repository has four layers:
 
 1. **Product intent:** `VISION.md`, `PRINCIPLES.md`, and `docs/product/` explain the user problem and intended CLI experience.
 2. **Domain contracts:** `docs/domain/` and `schemas/` define the core concepts and serialized content.
-3. **Initial learning content:** `content/skills/` provides a small example path and challenges to validate the contracts.
-4. **Implementation guidance:** `ROADMAP.md`, `AGENTS.md`, and `implementation/prompts/` guide incremental implementation.
+3. **Learning content:** `content/skills/` holds the canonical skill paths: Computer Science Fundamentals and Python Engineering.
+4. **Implementation and release guidance:** `src/hsf/` is the local CLI, `tests/` covers the behaviour, and `docs/release-checklist.md` plus `docs/known-limitations.md` cover release readiness.
 
 ## Important distinctions
 
@@ -18,4 +18,4 @@ This seed has four layers:
 
 ## What is deliberately absent
 
-There is no application source code, cloud backend, user account model, autonomous agent, hosted editor, or AI challenge generator in this seed. Those are not needed to validate the first local practice cycle.
+There is no cloud backend, user account model, autonomous agent, hosted editor, or AI challenge generator in this release. The optional AI capability is bounded and disabled until a provider is configured. A full backup/export command is deferred; see `docs/known-limitations.md`.

@@ -22,6 +22,7 @@ DEFAULT_HOME_DIRNAME: Final = ".hsf"
 CONFIG_FILENAME: Final = "config.toml"
 DATABASE_FILENAME: Final = "hsf.db"
 WORKSPACES_DIRNAME: Final = "workspaces"
+ARTIFACTS_DIRNAME: Final = "artifacts"
 
 HOME_ENV_VAR: Final = "HSF_HOME"
 WORKSPACE_ROOT_ENV_VAR: Final = "HSF_WORKSPACE_ROOT"
@@ -53,6 +54,15 @@ class Settings(BaseModel):
     def database_path(self) -> Path:
         """Location of the local learner-state database."""
         return self.home_dir / DATABASE_FILENAME
+
+    @property
+    def artifacts_root(self) -> Path:
+        """Location of the HSF-managed artifact store.
+
+        Kept outside ``workspace_root`` so captured submission contents are never
+        themselves scanned as learner workspace files.
+        """
+        return self.home_dir / ARTIFACTS_DIRNAME
 
 
 def load_settings(

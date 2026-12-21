@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -7,7 +8,7 @@ from typer.testing import CliRunner
 
 from hsf import __version__
 from hsf.cli.app import app
-from hsf.cli.console import EXIT_CONFIGURATION_ERROR
+from hsf.cli.console import EXIT_CONFIGURATION_ERROR, EXIT_STATE_ERROR
 
 runner = CliRunner()
 
@@ -87,3 +88,41 @@ def test_init_reports_a_configuration_error(monkeypatch: pytest.MonkeyPatch) -> 
     result = runner.invoke(app, ["init"])
 
     assert result.exit_code == EXIT_CONFIGURATION_ERROR
+
+
+def test_commands_report_a_malformed_config_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.toml").write_text("log_level = \n", encoding="utf-8")
+    monkeypatch.setenv("HSF_HOME", str(home))
+
+    result = runner.invoke(app, ["skills", "list"])
+
+    assert result.exit_code == EXIT_CONFIGURATION_ERROR
+    assert "not valid TOML" in result.output
+
+
+def test_commands_report_a_corrupt_database_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "hsf.db").write_bytes(b"this is not a sqlite database")
+    monkeypatch.setenv("HSF_HOME", str(home))
+
+    result = runner.invoke(app, ["path", "status"])
+
+    assert result.exit_code == EXIT_STATE_ERROR
+    assert "Cannot open the local database" in result.output
+
+
+def test_doctor_reports_the_execution_boundary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HSF_HOME", str(tmp_path / "home"))
+
+    result = runner.invoke(app, ["doctor", "--json"])
+
+    assert result.exit_code == 0
+    payload = json.loads(result.stdout)
+    assert payload["execution"]["sandboxed"] is False
+    assert "PATH" in payload["execution"]["environment_allowlist"]
+    assert payload["execution"]["adapters"]

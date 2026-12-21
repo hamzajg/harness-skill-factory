@@ -1,0 +1,36 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct with important omissions
+    3: Meets the stated expectation
+    4: Clear implementation with precise explanation of each trace
+criteria:
+  - id: sum-until-negative
+    title: Sum until negative
+    competency_id: control-flow-reading
+    weight: 0.25
+    expectation: Adds values up to the first negative value and handles all-positive and empty input.
+  - id: halve-steps
+    title: Halve steps
+    competency_id: control-flow-reading
+    weight: 0.25
+    expectation: Counts integer halvings correctly, including n at or below 1.
+  - id: has-duplicate
+    title: Duplicate detection
+    competency_id: statement-tracing
+    weight: 0.20
+    expectation: Returns the correct result for unique, repeated, and empty inputs.
+  - id: input-not-mutated
+    title: Input not mutated
+    competency_id: statement-tracing
+    weight: 0.15
+    expectation: Leaves the caller's list unchanged in all three functions.
+  - id: explanation
+    title: Explanation
+    competency_id: statement-tracing
+    weight: 0.15
+    expectation: Explains the stopping line, the logarithmic loop, and how duplicates are found.

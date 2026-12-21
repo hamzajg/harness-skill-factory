@@ -1,0 +1,27 @@
+# Secrets and credentials
+.env
+.env.*
+.netrc
+*.key
+*.pem
+*.pfx
+*.p12
+serve-token
+*credentials*
+*secret*
+
+# Local state, caches, and build output
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+dist/
+build/
+target/

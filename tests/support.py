@@ -11,6 +11,9 @@ REAL_SKILL_ID = "computer-science/fundamentals"
 REAL_FIRST_CHALLENGE = "cs-fnd-001"
 REAL_SECOND_CHALLENGE = "cs-fnd-002"
 REAL_THIRD_CHALLENGE = "cs-fnd-003"
+REAL_FOURTH_CHALLENGE = "cs-fnd-004"
+REAL_FIFTH_CHALLENGE = "cs-fnd-005"
+REAL_SIXTH_CHALLENGE = "cs-fnd-006"
 
 DEMO_SKILL_ID = "demo/skill"
 DEMO_CHALLENGE_ID = "c1"
@@ -80,7 +83,19 @@ def write_demo_catalogue(
     )
     if include_problem:
         (challenge_dir / "problem.md").write_text(problem, encoding="utf-8")
-    (challenge_dir / "rubric.yaml").write_text("version: 1.0.0\n", encoding="utf-8")
+    (challenge_dir / "rubric.yaml").write_text(
+        "version: 1.0.0\n"
+        "scale:\n"
+        "  min: 0\n"
+        "  max: 4\n"
+        "criteria:\n"
+        "  - id: criterion-one\n"
+        "    title: Criterion one\n"
+        "    competency_id: comp\n"
+        "    weight: 1.0\n"
+        "    expectation: Meets the stated expectation.\n",
+        encoding="utf-8",
+    )
     return root
 
 
@@ -114,8 +129,11 @@ __all__ = [
     "DEMO_CHALLENGE_ID",
     "DEMO_SKILL_ID",
     "DIGEST",
+    "REAL_FIFTH_CHALLENGE",
     "REAL_FIRST_CHALLENGE",
+    "REAL_FOURTH_CHALLENGE",
     "REAL_SECOND_CHALLENGE",
+    "REAL_SIXTH_CHALLENGE",
     "REAL_SKILL_ID",
     "REAL_THIRD_CHALLENGE",
     "make_assignment",

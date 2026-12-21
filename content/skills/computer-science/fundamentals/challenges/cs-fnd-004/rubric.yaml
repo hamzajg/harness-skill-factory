@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; edge cases or invariant missing
+    3: Meets the stated expectation
+    4: Clear, robust implementation and rigorous invariant proof
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: algorithm-implementation
+    weight: 0.35
+    expectation: Returns the leftmost matching index across empty, single-element, boundary, and duplicate cases.
+  - id: algorithm-constraints
+    title: Logarithmic implementation
+    competency_id: algorithm-implementation
+    weight: 0.20
+    expectation: Uses iterative binary search in O(1) auxiliary space without bisect or linear scanning.
+  - id: invariant-and-termination
+    title: Loop invariant and termination
+    competency_id: algorithm-analysis
+    weight: 0.25
+    expectation: Clearly states the interval convention, invariant, and why the search terminates cleanly.
+  - id: complexity-analysis
+    title: Complexity reasoning
+    competency_id: algorithm-analysis
+    weight: 0.20
+    expectation: Accurately states best/worst-case time and auxiliary space complexity.

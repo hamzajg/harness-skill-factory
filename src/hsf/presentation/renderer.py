@@ -78,6 +78,18 @@ def _default_environment() -> Environment:
     )
 
 
+def render_problem_html(challenge: ChallengeRecord) -> str | None:
+    """Render a challenge's problem statement as safe HTML, or ``None`` if absent.
+
+    Raw HTML in the Markdown source is escaped because the Markdown converter
+    runs with raw HTML disabled, so challenge content stays untrusted data.
+    """
+    source = _read_problem(challenge)
+    if source is None:
+        return None
+    return render_markdown(source)
+
+
 def _read_problem(challenge: ChallengeRecord) -> str | None:
     if PROBLEM_FILENAME not in challenge.challenge.assets:
         return None
@@ -89,4 +101,11 @@ def _read_problem(challenge: ChallengeRecord) -> str | None:
     return path.read_text(encoding="utf-8")
 
 
-__all__ = ["DEFAULT_TEMPLATE", "PAGE_FILENAME", "PROBLEM_FILENAME", "ChallengeRenderer", "RenderedPage"]
+__all__ = [
+    "DEFAULT_TEMPLATE",
+    "PAGE_FILENAME",
+    "PROBLEM_FILENAME",
+    "ChallengeRenderer",
+    "RenderedPage",
+    "render_problem_html",
+]

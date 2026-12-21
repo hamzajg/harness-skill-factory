@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Styles for the server-rendered challenge problem statement. Raw HTML is
+   disabled by the Markdown renderer, so only generated tags are styled. */
+.problem-html {
+  @apply space-y-3 text-sm leading-6 text-slate-700;
+}
+.problem-html h1 {
+  @apply mt-1 mb-3 text-2xl font-semibold text-slate-900;
+}
+.problem-html h2 {
+  @apply mt-5 mb-2 text-lg font-semibold text-slate-900;
+}
+.problem-html h3 {
+  @apply mt-4 mb-2 text-base font-semibold text-slate-900;
+}
+.problem-html p {
+  @apply my-2;
+}
+.problem-html ul {
+  @apply my-2 list-disc space-y-1 pl-6;
+}
+.problem-html ol {
+  @apply my-2 list-decimal space-y-1 pl-6;
+}
+.problem-html code {
+  @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-800;
+}
+.problem-html pre {
+  @apply overflow-x-auto rounded-md bg-slate-900 p-3 text-xs text-slate-100;
+}
+.problem-html pre code {
+  @apply bg-transparent p-0 text-slate-100;
+}
+.problem-html a {
+  @apply text-indigo-600 underline;
+}
+.problem-html blockquote {
+  @apply border-l-4 border-slate-300 pl-4 italic text-slate-600;
+}

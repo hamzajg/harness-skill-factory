@@ -34,7 +34,10 @@ def test_absolute_workspace_root_outside_home_is_honoured(tmp_path: Path) -> Non
     assert settings.home_dir == home
 
 
-def test_relative_workspace_root_environment_variable_is_rejected() -> None:
+def test_relative_workspace_root_environment_variable_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
     with pytest.raises(ConfigurationError, match="absolute"):
         load_settings({"HSF_WORKSPACE_ROOT": "workspaces"})
 

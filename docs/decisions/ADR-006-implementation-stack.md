@@ -24,7 +24,7 @@ ADR-001 fixed the modular-monolith shape and required M0 to select a concrete st
 | Type checking | mypy, strict for `src/hsf` |
 | Build backend | hatchling |
 | Environment and tool install | `uv` documented as the default; `pip` + venv supported |
-| CI | GitHub Actions: ruff format check, ruff check, mypy, pytest on 3.12 and 3.13 |
+| CI | GitHub Actions: ruff format check, ruff check, mypy, pytest on 3.12 and 3.13; a separate job installs the optional adapters (`.[dev,mcp]`, which also pulls the `serve` stack) and exercises the real MCP SDK and FastAPI adapters |
 
 **Future web surface (recorded now, not built in M0): React + TypeScript + Vite + Tailwind CSS.**
 

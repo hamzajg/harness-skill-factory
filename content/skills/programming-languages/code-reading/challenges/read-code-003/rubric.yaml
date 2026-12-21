@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major counting or reasoning gaps
+    2: Partially correct with important omissions
+    3: Meets the stated expectation
+    4: Correct counts and formulas with clear arithmetic
+criteria:
+  - id: linear-count
+    title: Linear loop count
+    competency_id: operation-counting
+    weight: 0.25
+    expectation: Counts n runs for Snippet A, with 4 for n = 4 and 8 for n = 8.
+  - id: nested-count
+    title: Nested loop count
+    competency_id: operation-counting
+    weight: 0.30
+    expectation: Counts n(n-1)/2 runs for Snippet B, with 6 for n = 4 and 28 for n = 8.
+  - id: sequential-count
+    title: Sequential loop count
+    competency_id: operation-counting
+    weight: 0.20
+    expectation: Counts 2n runs for Snippet C, with 8 for n = 4 and 16 for n = 8.
+  - id: halving-count
+    title: Halving loop count
+    competency_id: operation-counting
+    weight: 0.25
+    expectation: Counts 2 runs for n = 4 and 3 runs for n = 8 for Snippet D and identifies logarithmic growth such as floor(log2 n).

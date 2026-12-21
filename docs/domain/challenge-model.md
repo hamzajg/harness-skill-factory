@@ -36,6 +36,12 @@ The challenge manifest and assets are canonical. An AI prompt may be generated f
 
 A file may legitimately appear in both `assets` and `execution.checks`: the learner receives a copy to read and run locally, while the evaluation service still executes the canonical original.
 
+## Execution trust boundary
+
+Running checks executes challenge and learner code as an ordinary local subprocess. It is **not** a sandbox: HSF does not isolate CPU, memory, filesystem, or network access (ADR-003).
+
+Runtime policy always requires a per-run consent before checks execute. The manifest's optional `execution.requires_consent` field is informational only; it cannot disable or relax this requirement, and an absent or false value does not weaken it. Consent is scoped to the resolved challenge identity, version, content digest, check-definition digest, and adapter; it is never persisted and is never inferred from a previous challenge, even one using the same adapter. The CLI discloses the boundary before execution and in `hsf doctor`.
+
 ## Competency weighting
 
 A challenge declares which competencies it evidences (`id` and `dimensions`). It does not declare how much each one is worth. Weighting lives in exactly one place: the rubric linked by `assessment.rubric`. Each rubric criterion declares a `weight` and a `competency_id`. A competency's share of a challenge is derived by summing the weights of the criteria that reference it, so the challenge and rubric levels cannot disagree.

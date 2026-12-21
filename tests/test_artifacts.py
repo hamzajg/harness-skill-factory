@@ -56,6 +56,39 @@ def test_scan_excludes_caches_environment_and_runtime_state(tmp_path: Path) -> N
     assert "__pycache__" in scan.excluded
 
 
+def test_scan_excludes_a_symlinked_parent_directory(tmp_path: Path) -> None:
+    # Regression: a parent directory that is a symlink must never be traversed,
+    # even when it points at a directory whose contents look capturable.
+    workspace = _workspace(tmp_path)
+    outside = tmp_path / "outside"
+    (outside / "nested").mkdir(parents=True)
+    (outside / "nested" / "secret.py").write_text("secret = 1\n", encoding="utf-8")
+    os.symlink(outside, workspace / "linked_parent")
+
+    scan = scan_workspace(workspace)
+
+    assert "linked_parent" in scan.excluded
+    assert "linked_parent/nested/secret.py" not in scan.included
+    assert not any("secret.py" in item for item in scan.included)
+
+
+def test_open_workspace_relative_file_rejects_symlinked_parent(tmp_path: Path) -> None:
+    # Regression for descriptor-relative capture: traversal must refuse a path
+    # whose intermediate directory is a symlink, instead of following it.
+    from hsf.artifacts.snapshot import _open_workspace_relative_file
+
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("secret\n", encoding="utf-8")
+    os.symlink(outside, workspace / "linked")
+
+    with pytest.raises((UnsafeArtifactPathError, OSError)):
+        fd = _open_workspace_relative_file(workspace, "linked/secret.py")
+        os.close(fd)
+
+
 def test_scan_excludes_symlinks_without_following_them(tmp_path: Path) -> None:
     # Acceptance 5: escaping symlinks are rejected, not captured.
     workspace = _workspace(tmp_path)

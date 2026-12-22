@@ -1,5 +1,5 @@
 id: programming-languages/python-engineering
-version: 0.1.0
+version: 0.3.0
 title: Python Engineering
 description: Practise real-world Python semantics, boundary validation, lazy processing, and dependency decisions beyond basic syntax.
 domain: programming-languages
@@ -11,6 +11,7 @@ learning_outcomes:
   - Build lazy generator pipelines with explicit handling of malformed input.
   - Validate untrusted mappings into strict, immutable domain types with actionable errors.
   - Evaluate packaging and dependency trade-offs and define an API compatibility policy.
+  - Plan a safe major-version API evolution with explicit migration, deprecation, and rollback steps.
 competencies:
   - id: python-object-model
     title: Python object model
@@ -31,10 +32,12 @@ competencies:
 practice_modes: [pure-craft, ai-mentor, engineering-review]
 languages: [python]
 challenge_ids:
+  - py-eng-005
   - py-eng-001
   - py-eng-002
   - py-eng-003
   - py-eng-004
+  - py-eng-006
 progression:
   strategy: ordered
   allow_continue_after_needs_revision: true

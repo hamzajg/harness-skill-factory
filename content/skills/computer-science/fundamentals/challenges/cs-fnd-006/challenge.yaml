@@ -3,7 +3,7 @@ version: 1.0.0
 title: Debug the Slow Deduplicator
 summary: Diagnose an O(n^2) membership scan, an ordering bug, and shared state in an existing deduplication function, then fix them.
 skill_id: computer-science/fundamentals
-sequence: 6
+sequence: 7
 difficulty: L3
 estimated_minutes: 45
 type: debugging
@@ -41,6 +41,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/__init__.py
   - starter/solution.py
   - tests/test_solution.py

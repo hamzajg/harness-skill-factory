@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major counting or reasoning gaps
+    2: Partially correct; one count or formula missing
+    3: Meets the stated expectation
+    4: Correct counts and formulas with clear arithmetic and growth comparison
+criteria:
+  - id: count-accuracy
+    title: Count accuracy
+    competency_id: algorithm-analysis
+    weight: 0.40
+    expectation: Gives correct counts for n=4 and n=8 for all three snippets with visible arithmetic.
+  - id: formulas
+    title: Formulas in n
+    competency_id: algorithm-analysis
+    weight: 0.30
+    expectation: Gives a correct formula for each snippet, including a logarithmic formula for the halving loop.
+  - id: doubling-effect
+    title: Doubling effect
+    competency_id: algorithm-analysis
+    weight: 0.15
+    expectation: Correctly explains how each count changes when n doubles.
+  - id: foundations-reasoning
+    title: Foundations reasoning
+    competency_id: algorithm-analysis
+    weight: 0.15
+    expectation: Counts a marked line, states assumptions, and orders the growth rates with brief justification.

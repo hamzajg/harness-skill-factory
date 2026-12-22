@@ -74,13 +74,17 @@ def test_full_deterministic_learner_journey(tmp_path: Path) -> None:
         "read-code-003",
         "read-code-004",
         "read-code-005",
+        "read-code-006",
+        "read-code-007",
     ]
     shown = _json(["skills", "show", SECOND_SKILL_ID])
     assert [challenge["id"] for challenge in shown["challenges"]] == [
+        "py-eng-005",
         "py-eng-001",
         "py-eng-002",
         "py-eng-003",
         "py-eng-004",
+        "py-eng-006",
     ]
 
     _ok(["path", "use", SKILL_ID])
@@ -89,22 +93,28 @@ def test_full_deterministic_learner_journey(tmp_path: Path) -> None:
     assert status["active_assignment"] is None
 
     first = _json(["challenge", "next"])
-    assert first["challenge"]["id"] == "cs-fnd-001"
+    assert first["challenge"]["id"] == "cs-fnd-007"
     first_assignment = first["assignment"]["id"]
     opened = _ok(["open", "--print"]).stdout
     page = Path(opened.split("Open this page in your browser: ", 1)[1].strip())
     assert page.name == "challenge.html"
     assert page.is_file()
-    assert "Complexity Detective" in page.read_text(encoding="utf-8")
-    assert "Complexity Detective" in _ok(["challenge", "show"]).stdout
+    assert "Foundations Bridge: Count Loop Work" in page.read_text(encoding="utf-8")
+    assert "Foundations Bridge: Count Loop Work" in _ok(["challenge", "show"]).stdout
 
     manual_run = _json(["test", "--yes"])
     assert manual_run["ran"] is False
 
-    _ok(["continue", "--reason", "ready for implementation"])
+    _ok(["continue", "--reason", "counted the loop work"])
     second = _json(["challenge", "next"])
-    assert second["challenge"]["id"] == "cs-fnd-002"
-    workspace = Path(second["assignment"]["workspace"])
+    assert second["challenge"]["id"] == "cs-fnd-001"
+    assert "Complexity Detective" in _ok(["challenge", "show"]).stdout
+    assert _json(["test", "--yes"])["ran"] is False
+
+    _ok(["continue", "--reason", "ready for implementation"])
+    third = _json(["challenge", "next"])
+    assert third["challenge"]["id"] == "cs-fnd-002"
+    workspace = Path(third["assignment"]["workspace"])
     _ok(["open", "--print"])
     assert (workspace / "starter" / "solution.py").is_file()
     assert (workspace / "tests" / "test_solution.py").is_file()
@@ -152,7 +162,7 @@ def test_full_deterministic_learner_journey(tmp_path: Path) -> None:
     assert latest_report["id"] == second_review["id"]
 
     history = _json(["history"])
-    assert [entry["challenge_id"] for entry in history] == ["cs-fnd-001", "cs-fnd-002"]
+    assert [entry["challenge_id"] for entry in history] == ["cs-fnd-007", "cs-fnd-001", "cs-fnd-002"]
     assert history[0]["id"] == first_assignment
     assert history[0]["decisions"][0]["action"] == "continue"
 
@@ -162,9 +172,9 @@ def test_full_deterministic_learner_journey(tmp_path: Path) -> None:
     assert storage["orphaned_artifacts"] == []
 
     _ok(["continue", "--reason", "implementation submitted"])
-    third = _json(["challenge", "next"])
-    assert third["challenge"]["id"] == "cs-fnd-003"
-    assert len(_json(["history"])) == 3
+    fourth = _json(["challenge", "next"])
+    assert fourth["challenge"]["id"] == "cs-fnd-004"
+    assert len(_json(["history"])) == 4
 
     # AI stays optional: no provider is configured, so the local journey is complete
     # without any model call.

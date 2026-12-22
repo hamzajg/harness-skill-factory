@@ -2,6 +2,12 @@ version: 1.0.0
 scale:
   min: 0
   max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major reasoning gaps
+    2: Partially correct; options or trade-offs incomplete
+    3: Meets the stated expectation
+    4: Defensible recommendation with precise constraints, costs, and change conditions
 criteria:
   - id: workload-analysis
     title: Workload analysis

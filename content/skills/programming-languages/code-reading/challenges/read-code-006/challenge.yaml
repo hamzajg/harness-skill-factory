@@ -1,0 +1,68 @@
+id: read-code-006
+version: 1.0.0
+title: Debug from a Trace
+summary: Use a line-by-line trace to find the first divergence in a duplicate-finding function, fix the defect minimally, and explain the corrected trace.
+skill_id: programming-languages/code-reading
+sequence: 6
+difficulty: L2
+estimated_minutes: 30
+type: debugging
+objectives:
+  - Compare actual and expected behaviour with a line-by-line trace to locate the first divergence.
+  - Identify why inserting into a set before checking membership returns the wrong result.
+  - Fix the function while preserving its signature and without mutating the input.
+  - Explain the corrected trace for a case where the first value is not the duplicate.
+competencies:
+  - id: control-flow-reading
+    dimensions: [application, judgment]
+  - id: debugging-from-traces
+    dimensions: [application, judgment]
+  - id: statement-tracing
+    dimensions: [application]
+prerequisites: [read-code-002, read-code-005]
+constraints:
+  - Preserve the function name and signature in starter/solution.py.
+  - Do not mutate the input list.
+  - Do not change the tests.
+  - Make the smallest fix that satisfies the stated contract.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: implementation
+    description: Fix first_repeated in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: diagnosis
+    description: Write diagnosis.md with a failing example, the first divergent line, the root cause, and the corrected trace.
+    required: true
+    path: diagnosis.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [debug-from-trace-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [python, debugging, tracing, sets, control-flow]

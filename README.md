@@ -23,7 +23,7 @@ The initial product is a local-first CLI practice environment. It selects a cura
 - Architecture and domain specifications.
 - CLI command contracts and architecture decision records.
 - JSON Schemas for skill, challenge, assignment, submission, and assessment records.
-- Three skill paths: Computer Science Fundamentals (six challenges), Python Engineering (four challenges), and one entry-level reading path (five L1 challenges, with Python, Java, C#, and JavaScript tabs in code snippets) on tracing statements, loops, and operation counts, covering analysis, code, debugging, and design challenges.
+- Three skill paths: Computer Science Fundamentals (eight challenges), Python Engineering (six challenges), and one entry-level reading path (seven challenges, with Python, Java, C#, and JavaScript tabs in code snippets) on tracing statements, loops, operation counts, and debugging, covering analysis, code, debugging, and design challenges.
 - The local CLI implementation with deterministic checks, immutable submissions, evidence-linked assessment, optional bounded AI assistance, an MCP adapter, and a local REST service.
 - Release documentation: [`docs/release-checklist.md`](docs/release-checklist.md) and [`docs/known-limitations.md`](docs/known-limitations.md).
 

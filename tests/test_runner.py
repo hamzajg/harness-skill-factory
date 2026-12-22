@@ -33,7 +33,7 @@ from hsf.submission.capture import SubmissionCapture
 from tests import support
 
 FIRST = support.REAL_FIRST_CHALLENGE
-SECOND = support.REAL_SECOND_CHALLENGE
+RUNNER = support.REAL_RUNNER_CHALLENGE
 
 CORRECT_SOLUTION = (
     "def linear_search(values: list[int], target: int) -> int:\n"
@@ -212,7 +212,7 @@ def test_registry_rejects_an_unknown_adapter() -> None:
 # -- Evaluation service -----------------------------------------------------
 
 
-def _evaluation(tmp_path: Path, *, challenge_id: str = SECOND) -> tuple[EvaluationService, Assignment]:
+def _evaluation(tmp_path: Path, *, challenge_id: str = RUNNER) -> tuple[EvaluationService, Assignment]:
     catalogue = ContentCatalogue.load(resources.content_root())
     workspace = tmp_path / "ws" / "asg"
     (workspace / "starter").mkdir(parents=True)

@@ -1,0 +1,71 @@
+id: read-code-007
+version: 1.0.0
+title: "Capstone: Trace and Repair a Sliding Window"
+summary: Trace a buggy sliding-window algorithm across edge cases, repair interacting window-shrinking and off-by-one defects, and justify its linear-time behaviour with an amortized count.
+skill_id: programming-languages/code-reading
+sequence: 7
+difficulty: L4
+estimated_minutes: 60
+type: debugging
+objectives:
+  - Trace a sliding-window algorithm on inputs that expose off-by-one and window-shrinking defects.
+  - Locate the first divergent line and explain the root cause of each defect using trace evidence.
+  - Repair the function minimally so it returns the longest contiguous run of distinct values in O(n) time.
+  - Justify the operation count with an amortized argument for the shrinking window.
+competencies:
+  - id: statement-tracing
+    dimensions: [application, judgment]
+  - id: control-flow-reading
+    dimensions: [application, judgment]
+  - id: operation-counting
+    dimensions: [application, judgment]
+  - id: debugging-from-traces
+    dimensions: [application, judgment]
+prerequisites: [read-code-002, read-code-003, read-code-006]
+constraints:
+  - Preserve the function name and signature in starter/solution.py.
+  - Do not mutate the input list.
+  - Do not change the tests.
+  - Keep the solution O(n) time by making each value enter and leave the window at most a constant number of times.
+  - Make the smallest correct fix rather than replacing the algorithm.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: forbidden
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: [python]
+deliverables:
+  - id: fix
+    description: Fix longest_unique_run in starter/solution.py.
+    required: true
+    path: starter/solution.py
+    format: python
+  - id: diagnosis
+    description: Write diagnosis.md with failing traces, first divergent lines, root causes, a corrected trace, and an amortized operation count.
+    required: true
+    path: diagnosis.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+  - starter/__init__.py
+  - starter/solution.py
+  - tests/test_solution.py
+  - pytest.ini
+execution:
+  mode: adapter
+  adapter: python-pytest
+  checks_source: canonical
+  checks:
+    - tests/test_solution.py
+  timeout_seconds: 30
+  requires_consent: true
+assessment:
+  rubric: rubric.yaml
+  automated_checks: [sliding-window-tests]
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [capstone, python, debugging, sliding-window, tracing, complexity]

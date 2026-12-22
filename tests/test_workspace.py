@@ -14,7 +14,7 @@ from hsf.workspace.errors import WorkspacePathError
 from hsf.workspace.provisioner import WorkspaceProvisioner
 from tests import support
 
-CHALLENGE_ID = support.REAL_SECOND_CHALLENGE
+CHALLENGE_ID = support.REAL_RUNNER_CHALLENGE
 
 
 @pytest.fixture

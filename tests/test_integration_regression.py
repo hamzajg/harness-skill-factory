@@ -68,6 +68,8 @@ THIRD = support.REAL_THIRD_CHALLENGE
 FOURTH = support.REAL_FOURTH_CHALLENGE
 FIFTH = support.REAL_FIFTH_CHALLENGE
 SIXTH = support.REAL_SIXTH_CHALLENGE
+SEVENTH = support.REAL_SEVENTH_CHALLENGE
+EIGHTH = support.REAL_EIGHTH_CHALLENGE
 
 SOLUTION = (
     "def linear_search(values: list[int], target: int) -> int:\n"
@@ -126,10 +128,11 @@ def _rest_client(runtime: Runtime) -> TestClient:
     return TestClient(create_app(runtime, token=TOKEN, host=_BIND[0], port=_BIND[1]), base_url=BASE_URL)
 
 
-def _setup_second_challenge_with_submission() -> tuple[Runtime, str, str]:
+def _setup_runner_challenge_with_submission() -> tuple[Runtime, str, str]:
     """Select the skill, advance to cs-fnd-002, write a solution, and submit it."""
     assert runner.invoke(cli_app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(cli_app, ["challenge", "next"]).exit_code == 0
+    assert runner.invoke(cli_app, ["continue"]).exit_code == 0
     assert runner.invoke(cli_app, ["continue"]).exit_code == 0
     assert runner.invoke(cli_app, ["open", "--print"]).exit_code == 0
 
@@ -159,7 +162,7 @@ def _ai_service_with_provider(runtime: Runtime, provider: _RecordingProvider) ->
 
 
 def test_tampered_artifact_fails_closed_across_storage_ai_and_mcp(tmp_path: Path) -> None:
-    runtime, _assignment_id, submission_id = _setup_second_challenge_with_submission()
+    runtime, _assignment_id, submission_id = _setup_runner_challenge_with_submission()
     storage = runtime.storage_service()
     stored = runtime.practice_service().submission(submission_id)
     assert stored.artifact_reference is not None
@@ -221,7 +224,7 @@ def test_tampered_artifact_fails_closed_across_storage_ai_and_mcp(tmp_path: Path
 
 
 def test_mcp_host_assessment_consent_lifecycle_and_scope_invalidation() -> None:
-    runtime, _assignment_id, submission_id = _setup_second_challenge_with_submission()
+    runtime, _assignment_id, submission_id = _setup_runner_challenge_with_submission()
 
     async def script(client: Client) -> dict[str, Any]:
         req = await client.call_tool("hsf_request_assessment_consent", {})
@@ -320,6 +323,7 @@ def test_submission_failure_recovery_and_idempotent_reconciliation(monkeypatch: 
     assert runner.invoke(cli_app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(cli_app, ["challenge", "next"]).exit_code == 0
     assert runner.invoke(cli_app, ["continue"]).exit_code == 0
+    assert runner.invoke(cli_app, ["continue"]).exit_code == 0
     assert runner.invoke(cli_app, ["open", "--print"]).exit_code == 0
 
     runtime = _runtime()
@@ -407,7 +411,7 @@ def test_mcp_bootstrap_lifecycle_idempotency_and_edge_cases() -> None:
         retried = await client.call_tool("hsf_start_challenge", {})
         history_after_retry = len(runtime.progression_service().history())
 
-        contours = [await client.call_tool("hsf_continue", {}) for _ in range(6)]
+        contours = [await client.call_tool("hsf_continue", {}) for _ in range(8)]
         after_exhaust = await client.call_tool("hsf_start_challenge", {})
         return {
             "no_path_assignment": no_path_assignment,
@@ -440,19 +444,21 @@ def test_mcp_bootstrap_lifecycle_idempotency_and_edge_cases() -> None:
     assert retried["created"] is False
     assert retried["assignment_id"] == started["assignment_id"]
     assert out["history_after_retry"] == 1
-    assert len(runtime.progression_service().history()) == 6
+    assert len(runtime.progression_service().history()) == 8
 
     contours = out["contours"]
-    assert [item.structured_content["next_challenge_id"] for item in contours[:5]] == [
+    assert [item.structured_content["next_challenge_id"] for item in contours[:7]] == [
         SECOND,
         THIRD,
         FOURTH,
         FIFTH,
         SIXTH,
+        SEVENTH,
+        EIGHTH,
     ]
-    assert contours[5].structured_content["next_challenge_id"] is None
-    assert contours[5].structured_content["path_complete"] is True
-    assert contours[5].structured_content["next_assignment_id"] is None
+    assert contours[7].structured_content["next_challenge_id"] is None
+    assert contours[7].structured_content["path_complete"] is True
+    assert contours[7].structured_content["next_assignment_id"] is None
     assert out["after_exhaust"].is_error is True
 
 
@@ -465,6 +471,7 @@ def test_rest_mcp_and_cli_share_state_and_enforce_same_rules() -> None:
     async def bootstrap(client: Client) -> dict[str, Any]:
         await client.call_tool("hsf_select_path", {"skill_id": SKILL_ID})
         await client.call_tool("hsf_start_challenge", {})
+        await client.call_tool("hsf_continue", {})
         await client.call_tool("hsf_continue", {})
         await client.call_tool("hsf_start_challenge", {})
         current = await client.call_tool("hsf_get_current_assignment", {})

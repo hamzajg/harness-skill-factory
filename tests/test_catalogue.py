@@ -126,12 +126,14 @@ def test_loads_the_published_catalogue() -> None:
     assert skill.domain == "computer-science"
     challenge_ids = [record.challenge.id for record in catalogue.list_challenges(skill.id)]
     assert challenge_ids == [
+        "cs-fnd-007",
         "cs-fnd-001",
         "cs-fnd-002",
-        "cs-fnd-003",
         "cs-fnd-004",
+        "cs-fnd-003",
         "cs-fnd-005",
         "cs-fnd-006",
+        "cs-fnd-008",
     ]
 
 
@@ -150,20 +152,54 @@ def test_loads_all_published_skills() -> None:
         "read-code-003",
         "read-code-004",
         "read-code-005",
+        "read-code-006",
+        "read-code-007",
     ]
     python = [record.challenge.id for record in catalogue.list_challenges("programming-languages/python-engineering")]
-    assert python == ["py-eng-001", "py-eng-002", "py-eng-003", "py-eng-004"]
+    assert python == ["py-eng-005", "py-eng-001", "py-eng-002", "py-eng-003", "py-eng-004", "py-eng-006"]
 
 
 def test_code_reading_path_is_entry_level_and_starts_with_tracing() -> None:
     catalogue = ContentCatalogue.load(resources.content_root())
 
     records = catalogue.list_challenges("programming-languages/code-reading")
-    assert all(record.challenge.difficulty == "L1" for record in records)
+    assert [record.challenge.difficulty for record in records[:5]] == ["L1"] * 5
     first = records[0]
     assert first.challenge.title == "Trace Statements One Line at a Time"
     assert "problem.md" in first.content_files
     assert "rubric.yaml" in first.content_files
+
+
+def test_published_skill_paths_have_bridge_and_capstone_steps() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    fundamentals = catalogue.list_challenges("computer-science/fundamentals")
+    assert [record.challenge.difficulty for record in fundamentals] == [
+        "L1",
+        "L2",
+        "L2",
+        "L2",
+        "L3",
+        "L3",
+        "L3",
+        "L4",
+    ]
+    code_reading = catalogue.list_challenges("programming-languages/code-reading")
+    assert code_reading[-1].challenge.difficulty == "L4"
+    python = catalogue.list_challenges("programming-languages/python-engineering")
+    assert python[0].challenge.difficulty == "L1"
+    assert python[-1].challenge.difficulty == "L4"
+
+
+def test_every_published_challenge_has_hints_and_rubric_anchors() -> None:
+    catalogue = ContentCatalogue.load(resources.content_root())
+
+    for skill in catalogue.list_skills():
+        for record in catalogue.list_challenges(skill.id):
+            assert "hints.md" in record.content_files, record.challenge.id
+            labels = record.rubric.scale.labels
+            assert [level for level, _ in labels] == [0, 1, 2, 3, 4], record.challenge.id
+            assert all(text.strip() for _, text in labels), record.challenge.id
 
 
 def test_code_reading_runner_challenge_declares_canonical_checks() -> None:

@@ -1,5 +1,5 @@
 id: computer-science/fundamentals
-version: 0.2.0
+version: 0.4.0
 title: Computer Science Fundamentals
 description: Build practical understanding of algorithms, data structures, computational complexity, and the mechanics of program execution.
 domain: computer-science
@@ -11,6 +11,7 @@ learning_outcomes:
   - Build core data structures from scratch and reason about cache eviction.
   - Diagnose and fix algorithmic performance bottlenecks and subtle bugs.
   - Explain data-structure trade-offs in the context of a workload.
+  - Defend a cache design that balances latency, memory, eviction, and invalidation constraints.
 competencies:
   - id: algorithm-analysis
     title: Algorithm analysis
@@ -27,12 +28,14 @@ competencies:
 practice_modes: [pure-craft, ai-mentor, engineering-review]
 languages: [python]
 challenge_ids:
+  - cs-fnd-007
   - cs-fnd-001
   - cs-fnd-002
-  - cs-fnd-003
   - cs-fnd-004
+  - cs-fnd-003
   - cs-fnd-005
   - cs-fnd-006
+  - cs-fnd-008
 progression:
   strategy: ordered
   allow_continue_after_needs_revision: true

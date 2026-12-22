@@ -8,12 +8,17 @@ from hsf.domain.assignment import Assignment, AssignmentStatus
 from hsf.domain.models import PracticeMode
 
 REAL_SKILL_ID = "computer-science/fundamentals"
-REAL_FIRST_CHALLENGE = "cs-fnd-001"
-REAL_SECOND_CHALLENGE = "cs-fnd-002"
-REAL_THIRD_CHALLENGE = "cs-fnd-003"
+#: The published path order, from the L1 foundations bridge to the L4 capstone.
+REAL_FIRST_CHALLENGE = "cs-fnd-007"
+REAL_SECOND_CHALLENGE = "cs-fnd-001"
+REAL_THIRD_CHALLENGE = "cs-fnd-002"
 REAL_FOURTH_CHALLENGE = "cs-fnd-004"
-REAL_FIFTH_CHALLENGE = "cs-fnd-005"
-REAL_SIXTH_CHALLENGE = "cs-fnd-006"
+REAL_FIFTH_CHALLENGE = "cs-fnd-003"
+REAL_SIXTH_CHALLENGE = "cs-fnd-005"
+REAL_SEVENTH_CHALLENGE = "cs-fnd-006"
+REAL_EIGHTH_CHALLENGE = "cs-fnd-008"
+#: A published coding challenge with canonical pytest checks.
+REAL_RUNNER_CHALLENGE = "cs-fnd-002"
 
 DEMO_SKILL_ID = "demo/skill"
 DEMO_CHALLENGE_ID = "c1"
@@ -129,10 +134,13 @@ __all__ = [
     "DEMO_CHALLENGE_ID",
     "DEMO_SKILL_ID",
     "DIGEST",
+    "REAL_EIGHTH_CHALLENGE",
     "REAL_FIFTH_CHALLENGE",
     "REAL_FIRST_CHALLENGE",
     "REAL_FOURTH_CHALLENGE",
     "REAL_SECOND_CHALLENGE",
+    "REAL_SEVENTH_CHALLENGE",
+    "REAL_RUNNER_CHALLENGE",
     "REAL_SIXTH_CHALLENGE",
     "REAL_SKILL_ID",
     "REAL_THIRD_CHALLENGE",

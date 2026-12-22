@@ -3,7 +3,7 @@ version: 1.0.0
 title: Lazy Streaming Log Parser
 summary: Build a lazy generator pipeline that turns log lines into typed records or explicit malformed-line results with bounded memory.
 skill_id: programming-languages/python-engineering
-sequence: 2
+sequence: 3
 difficulty: L3
 estimated_minutes: 55
 type: code
@@ -41,6 +41,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/__init__.py
   - starter/solution.py
   - tests/test_solution.py

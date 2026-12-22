@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; one defect or trace detail missing
+    3: Meets the stated expectation
+    4: Correct minimal fix with precise traces, root causes, and amortized complexity argument
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: control-flow-reading
+    weight: 0.35
+    expectation: Returns the correct longest distinct run for empty, single, all-distinct, adjacent-duplicate, and multi-shrink inputs without mutating the input.
+  - id: trace-evidence
+    title: Trace evidence
+    competency_id: statement-tracing
+    weight: 0.25
+    expectation: Shows actual versus expected trace tables for at least three failing inputs and identifies the first divergent line for each defect.
+  - id: root-cause-and-fix
+    title: Root causes and minimal fix
+    competency_id: debugging-from-traces
+    weight: 0.20
+    expectation: Explains the off-by-one length and incomplete shrinking root causes and preserves the function signature with a minimal fix.
+  - id: complexity-argument
+    title: Amortized operation count
+    competency_id: operation-counting
+    weight: 0.20
+    expectation: Argues each value enters and leaves the window at most once, giving O(n) time and stating the space bound.

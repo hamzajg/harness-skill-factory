@@ -45,6 +45,9 @@ THIRD = support.REAL_THIRD_CHALLENGE
 FOURTH = support.REAL_FOURTH_CHALLENGE
 FIFTH = support.REAL_FIFTH_CHALLENGE
 SIXTH = support.REAL_SIXTH_CHALLENGE
+SEVENTH = support.REAL_SEVENTH_CHALLENGE
+EIGHTH = support.REAL_EIGHTH_CHALLENGE
+RUNNER = support.REAL_RUNNER_CHALLENGE
 
 #: The versioned endpoints M4.5 ships.
 EXPECTED_PATHS = {
@@ -103,10 +106,11 @@ def _client(runtime: Runtime, *, base_url: str = BASE_URL, web_root: Path | None
     return TestClient(app, base_url=base_url)
 
 
-def _activate_second_challenge() -> None:
-    """Select the skill, pin cs-fnd-001, then continue to the runner challenge."""
+def _activate_runner_challenge() -> None:
+    """Select the skill and advance past the manual challenges to the runner challenge."""
     assert runner.invoke(app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(app, ["challenge", "next"]).exit_code == 0
+    assert runner.invoke(app, ["continue"]).exit_code == 0
     assert runner.invoke(app, ["continue"]).exit_code == 0
 
 
@@ -206,7 +210,7 @@ def test_list_skills_returns_structured_summaries() -> None:
     assert body["total"] == 3
     item = body["items"][0]
     assert item["id"] == SKILL_ID
-    assert item["challenge_count"] == 6
+    assert item["challenge_count"] == 8
 
 
 def test_get_skill_detail_lists_challenges() -> None:
@@ -220,6 +224,8 @@ def test_get_skill_detail_lists_challenges() -> None:
         FOURTH,
         FIFTH,
         SIXTH,
+        SEVENTH,
+        EIGHTH,
     ]
     assert body["progression_strategy"] == "ordered"
 
@@ -249,10 +255,10 @@ def test_current_path_returns_the_selected_skill() -> None:
 
 
 def test_current_assignment_reports_status_and_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     client = _client(_runtime())
     body = client.get("/api/v1/assignments/current").json()
-    assert body["challenge_id"] == SECOND
+    assert body["challenge_id"] == RUNNER
     assert body["status"] == "created"
     assert body["consent"]["adapter"] == "python-pytest"
     assert body["consent"]["checks_source"] == "canonical"
@@ -274,7 +280,7 @@ def test_current_path_without_one_is_a_structured_404() -> None:
 
 
 def test_assignment_lookup_by_id_includes_only_the_active_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     history = runtime.progression_service().history()
     earlier = next(assignment for assignment in history if assignment.challenge_id == FIRST)
@@ -300,7 +306,7 @@ def test_unknown_assignment_lookup_is_a_structured_404() -> None:
 
 
 def test_checks_without_confirmation_reports_scope_without_recording() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     client = _client(runtime)
@@ -316,7 +322,7 @@ def test_checks_without_confirmation_reports_scope_without_recording() -> None:
 
 
 def test_checks_with_confirmation_run_and_record_evidence() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     runtime = _runtime()
@@ -334,7 +340,7 @@ def test_checks_with_confirmation_run_and_record_evidence() -> None:
 
 
 def test_checks_reject_a_stale_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     client = _client(runtime)
@@ -369,7 +375,7 @@ def test_checks_on_a_manual_challenge_report_no_checks() -> None:
 
 
 def test_checks_on_a_non_active_assignment_are_rejected() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     earlier = next(
@@ -387,7 +393,7 @@ def test_checks_on_a_non_active_assignment_are_rejected() -> None:
 
 
 def test_submit_without_confirmation_does_not_capture() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     client = _client(runtime)
@@ -402,7 +408,7 @@ def test_submit_without_confirmation_does_not_capture() -> None:
 
 
 def test_submit_captures_an_immutable_snapshot() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     client = _client(runtime)
@@ -414,13 +420,13 @@ def test_submit_captures_an_immutable_snapshot() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["captured"] is True
-    assert body["challenge_id"] == SECOND
+    assert body["challenge_id"] == RUNNER
     assert body["submission"]["attempt_number"] == 1
     assert body["submission"]["recoverable"] is True
 
 
 def test_submit_rejects_a_stale_content_digest() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
     client = _client(runtime)
@@ -436,7 +442,7 @@ def test_submit_rejects_a_stale_content_digest() -> None:
 
 
 def test_submission_lookup_and_assessment_report_existing_evidence_only() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -449,7 +455,7 @@ def test_submission_lookup_and_assessment_report_existing_evidence_only() -> Non
 
     detail = client.get(f"/api/v1/submissions/{submission_id}").json()
     assert detail["submission_id"] == submission_id
-    assert detail["challenge_id"] == SECOND
+    assert detail["challenge_id"] == RUNNER
 
     assessment = client.get(f"/api/v1/submissions/{submission_id}/assessment").json()
     assert assessment["submission_id"] == submission_id
@@ -465,7 +471,7 @@ def test_submission_lookup_and_assessment_report_existing_evidence_only() -> Non
 
 def test_recorded_assessment_is_readable_through_the_api() -> None:
     """The CLI records an assessment; the API returns that same stored result (M5)."""
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -570,7 +576,7 @@ def test_unknown_submission_lookup_is_a_structured_404() -> None:
 
 
 def test_decision_records_and_resolves_the_next_challenge() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     client = _client(runtime)
 
@@ -583,12 +589,12 @@ def test_decision_records_and_resolves_the_next_challenge() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["action"] == "continue"
-    assert body["next_challenge_id"] == THIRD
+    assert body["next_challenge_id"] == FOURTH
     assert body["path_complete"] is False
 
 
 def test_decision_rejects_an_unknown_action() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     client = _client(runtime)
 
@@ -601,13 +607,14 @@ def test_decision_rejects_an_unknown_action() -> None:
 
 
 def test_progress_reports_per_challenge_states() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     client = _client(_runtime())
     body = client.get("/api/v1/progress").json()
     states = {entry["challenge_id"]: entry["state"] for entry in body["challenges"]}
     assert states[FIRST] == "continued"
-    assert states[SECOND] == "active"
-    assert states[THIRD] == "not_started"
+    assert states[SECOND] == "continued"
+    assert states[THIRD] == "active"
+    assert states[FOURTH] == "not_started"
     assert body["active_assignment_id"]
 
 
@@ -620,7 +627,7 @@ def test_reads_are_open_on_loopback_without_a_token() -> None:
 
 
 def test_writes_require_a_bearer_token() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     client = _client(runtime)
     response = client.post(f"/api/v1/assignments/{_active_assignment_id(runtime)}/checks", json={"confirm": True})
@@ -629,7 +636,7 @@ def test_writes_require_a_bearer_token() -> None:
 
 
 def test_writes_reject_a_wrong_bearer_token() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     client = _client(runtime)
     response = client.post(
@@ -641,7 +648,7 @@ def test_writes_reject_a_wrong_bearer_token() -> None:
 
 
 def test_writes_require_a_json_media_type() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
     client = _client(runtime)
     response = client.post(
@@ -719,7 +726,7 @@ def test_the_rest_adapter_contains_no_direct_persistence_access() -> None:
 
 def test_responses_never_leak_workspace_paths_or_the_token(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HSF_API_TEST_SECRET", "s3cr3t-value-do-not-leak")
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     runtime = _runtime()
@@ -729,7 +736,7 @@ def test_responses_never_leak_workspace_paths_or_the_token(monkeypatch: pytest.M
     responses = (
         client.get("/api/v1/health"),
         client.get("/api/v1/skills"),
-        client.get(f"/api/v1/challenges/{SECOND}"),
+        client.get(f"/api/v1/challenges/{RUNNER}"),
         client.get("/api/v1/assignments/current"),
         client.get(f"/api/v1/assignments/{active}"),
         client.get("/api/v1/progress"),

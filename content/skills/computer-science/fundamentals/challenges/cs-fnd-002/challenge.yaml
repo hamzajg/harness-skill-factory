@@ -3,7 +3,7 @@ version: 1.0.0
 title: Implement Linear Search
 summary: Implement a predictable linear-search function, validate its edge cases, and explain its complexity.
 skill_id: computer-science/fundamentals
-sequence: 2
+sequence: 3
 difficulty: L2
 estimated_minutes: 45
 type: code
@@ -40,6 +40,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/solution.py
   - tests/test_solution.py
   - pytest.ini

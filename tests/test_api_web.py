@@ -27,6 +27,7 @@ from tests import support
 SKILL_ID = support.REAL_SKILL_ID
 FIRST = support.REAL_FIRST_CHALLENGE
 SECOND = support.REAL_SECOND_CHALLENGE
+RUNNER = support.REAL_RUNNER_CHALLENGE
 
 TOKEN = "test-bearer-token"
 _BIND = ("127.0.0.1", 8722)
@@ -203,10 +204,10 @@ def test_progress_for_an_unknown_skill_is_a_structured_404() -> None:
 
 def test_challenge_detail_returns_contract_and_safe_problem_html() -> None:
     client = _client(_runtime())
-    response = client.get(f"/api/v1/challenges/{SECOND}")
+    response = client.get(f"/api/v1/challenges/{RUNNER}")
     assert response.status_code == 200
     body = response.json()
-    assert body["id"] == SECOND
+    assert body["id"] == RUNNER
     assert body["skill_id"] == SKILL_ID
     assert any("linear scan" in objective for objective in body["objectives"])
     assert body["deliverables"][0]["path"] == "starter/solution.py"

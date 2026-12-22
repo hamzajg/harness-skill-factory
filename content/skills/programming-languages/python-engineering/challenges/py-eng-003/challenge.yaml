@@ -3,7 +3,7 @@ version: 1.0.0
 title: Typed Contract & Boundary Validator
 summary: Validate untrusted mapping input into a strict immutable TaskSpec with actionable field errors.
 skill_id: programming-languages/python-engineering
-sequence: 3
+sequence: 4
 difficulty: L3
 estimated_minutes: 55
 type: code
@@ -39,6 +39,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/__init__.py
   - starter/solution.py
   - tests/test_solution.py

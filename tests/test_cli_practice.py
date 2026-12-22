@@ -45,10 +45,11 @@ def _isolate_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HSF_CONTENT_ROOT", str(resources.content_root()))
 
 
-def _activate_second_challenge() -> None:
-    """Select the skill, pin cs-fnd-001, then continue to the runner challenge."""
+def _activate_runner_challenge() -> None:
+    """Select the skill and advance past the manual challenges to the runner challenge."""
     assert runner.invoke(app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(app, ["challenge", "next"]).exit_code == 0
+    assert runner.invoke(app, ["continue"]).exit_code == 0
     assert runner.invoke(app, ["continue"]).exit_code == 0
 
 
@@ -61,7 +62,7 @@ def _provisioned_workspace() -> Path:
 
 def test_cli_test_on_a_manual_challenge_reports_no_checks() -> None:
     runner.invoke(app, ["path", "use", SKILL_ID])
-    runner.invoke(app, ["challenge", "next"])  # cs-fnd-001 runs manually
+    runner.invoke(app, ["challenge", "next"])  # cs-fnd-007 runs manually
 
     result = runner.invoke(app, ["test"])
 
@@ -70,7 +71,7 @@ def test_cli_test_on_a_manual_challenge_reports_no_checks() -> None:
 
 
 def test_cli_test_requires_consent_for_a_runner_challenge() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     result = runner.invoke(app, ["test"])
 
@@ -81,7 +82,7 @@ def test_cli_test_requires_consent_for_a_runner_challenge() -> None:
 
 
 def test_cli_test_discloses_the_boundary_before_running() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     result = runner.invoke(app, ["test", "--yes"])
@@ -92,7 +93,7 @@ def test_cli_test_discloses_the_boundary_before_running() -> None:
 
 
 def test_cli_test_json_stdout_stays_machine_readable() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     result = runner.invoke(app, ["test", "--yes", "--json"])
@@ -103,7 +104,7 @@ def test_cli_test_json_stdout_stays_machine_readable() -> None:
 
 
 def test_cli_test_runs_the_starter_and_reports_failure() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     result = runner.invoke(app, ["test", "--yes"])
@@ -114,7 +115,7 @@ def test_cli_test_runs_the_starter_and_reports_failure() -> None:
 
 
 def test_cli_test_passes_after_implementation() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
 
@@ -136,7 +137,7 @@ def test_cli_test_without_an_active_assignment_is_a_state_error() -> None:
 
 
 def test_cli_submit_captures_a_snapshot() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     result = runner.invoke(app, ["submit", "--json"])
@@ -144,12 +145,12 @@ def test_cli_submit_captures_a_snapshot() -> None:
     assert result.exit_code == 0
     payload: dict[str, Any] = json.loads(result.stdout)
     assert payload["attempt_number"] == 1
-    assert payload["challenge_id"] == support.REAL_SECOND_CHALLENGE
+    assert payload["challenge_id"] == support.REAL_RUNNER_CHALLENGE
     assert any(entry["path"] == "starter/solution.py" for entry in payload["files"])
 
 
 def test_cli_submit_twice_records_two_attempts() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     assert runner.invoke(app, ["submit"]).exit_code == 0
@@ -167,7 +168,7 @@ def test_cli_submit_without_an_active_assignment_is_a_state_error() -> None:
 
 
 def test_cli_submit_marks_the_snapshot_recoverable() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     result = runner.invoke(app, ["submit", "--json"])
@@ -180,7 +181,7 @@ def test_cli_submit_marks_the_snapshot_recoverable() -> None:
 
 
 def test_cli_submit_links_evidence_from_the_same_snapshot() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -193,7 +194,7 @@ def test_cli_submit_links_evidence_from_the_same_snapshot() -> None:
 
 
 def test_cli_submit_does_not_link_evidence_after_the_workspace_changes() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -209,7 +210,7 @@ def test_cli_submit_does_not_link_evidence_after_the_workspace_changes() -> None
 
 
 def test_cli_storage_verify_reports_a_verified_snapshot() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     assert runner.invoke(app, ["submit"]).exit_code == 0
 
@@ -229,7 +230,7 @@ def test_cli_storage_verify_with_no_submissions_succeeds() -> None:
 
 
 def test_cli_storage_prune_removes_an_orphan_artifact() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     assert runner.invoke(app, ["submit"]).exit_code == 0
 
@@ -255,7 +256,7 @@ def _published_artifacts() -> tuple[str, ...]:
 
 def test_cli_submit_points_the_assignment_at_the_latest_snapshot() -> None:
     # Acceptance 4/5: history accumulates and the assignment tracks the latest.
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     assert runner.invoke(app, ["submit"]).exit_code == 0
 
@@ -275,7 +276,7 @@ def test_cli_submit_persists_nothing_when_the_atomic_write_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Acceptance 1/2: a failure in the transaction leaves no row and no artifact.
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     def _boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:
@@ -293,7 +294,7 @@ def test_cli_submit_persists_nothing_when_the_atomic_write_fails(
 
 def test_cli_submit_persists_nothing_when_publication_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     # Acceptance 2: a failure during artifact publication happens before any write.
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     def _refuse(self: FileSystemArtifactStore, reference: str, image: object) -> None:
@@ -314,7 +315,7 @@ def test_a_crash_between_publication_and_commit_is_recovered_by_prune(
 ) -> None:
     # Acceptance 2/3: an interrupted submit leaves an orphan, never a dangling
     # reference, and ``hsf storage prune`` reclaims it.
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     def _boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:
@@ -346,7 +347,7 @@ def test_submit_preserves_original_error_and_artifact_when_fallback_lookup_fails
 ) -> None:
     from hsf.persistence.submissions import SqliteSubmissionRepository
 
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     def _record_boom(self: SqliteSubmissionRecorder, submission: object, *, updated_at: str) -> None:

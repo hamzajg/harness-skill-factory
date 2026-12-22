@@ -3,7 +3,7 @@ version: 1.0.0
 title: Packaging & Dependency Trade-offs
 summary: Evaluate stdlib versus third-party dependencies, optional extras, and API compatibility for a local-first Python CLI package.
 skill_id: programming-languages/python-engineering
-sequence: 4
+sequence: 5
 difficulty: L3
 estimated_minutes: 50
 type: design
@@ -39,6 +39,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
 execution:
   mode: manual
 assessment:

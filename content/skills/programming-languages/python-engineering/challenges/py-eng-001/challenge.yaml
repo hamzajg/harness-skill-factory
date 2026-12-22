@@ -3,7 +3,7 @@ version: 1.0.0
 title: Mutability, Identity & Aliasing Traps
 summary: Fix mutable default arguments, shallow-copy aliasing, and shared class state in a small Python module, then explain the object model.
 skill_id: programming-languages/python-engineering
-sequence: 1
+sequence: 2
 difficulty: L2
 estimated_minutes: 40
 type: debugging
@@ -39,6 +39,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/__init__.py
   - starter/solution.py
   - tests/test_solution.py

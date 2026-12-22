@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major correctness or reasoning gaps
+    2: Partially correct; diagnosis or edge case missing
+    3: Meets the stated expectation
+    4: Correct minimal fix with a precise trace and clear reasoning
+criteria:
+  - id: functional-correctness
+    title: Functional correctness
+    competency_id: control-flow-reading
+    weight: 0.35
+    expectation: Returns the first value that actually repeats, handles empty and duplicate-free inputs, and does not mutate the input.
+  - id: root-cause
+    title: Root-cause diagnosis
+    competency_id: debugging-from-traces
+    weight: 0.30
+    expectation: Identifies that membership is checked after insertion, so every value appears to be already seen.
+  - id: trace-evidence
+    title: Trace evidence
+    competency_id: statement-tracing
+    weight: 0.20
+    expectation: Shows actual versus expected results and the first line where the trace diverges.
+  - id: constraints
+    title: Minimal fix and constraints
+    competency_id: control-flow-reading
+    weight: 0.15
+    expectation: Preserves the signature, keeps the fix minimal, and explains why the corrected algorithm is O(n).

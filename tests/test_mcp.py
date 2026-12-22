@@ -46,8 +46,8 @@ from tests import support
 
 SKILL_ID = support.REAL_SKILL_ID
 FIRST = support.REAL_FIRST_CHALLENGE
-SECOND = support.REAL_SECOND_CHALLENGE
-THIRD = support.REAL_THIRD_CHALLENGE
+RUNNER = support.REAL_RUNNER_CHALLENGE
+FOURTH = support.REAL_FOURTH_CHALLENGE
 
 #: The tools the adapter ships. M6 adds the host-managed assessment flow
 #: (``hsf_request_assessment_consent`` supply the disclosure and scope,
@@ -106,15 +106,16 @@ def _session(runtime: Runtime, script: Callable[[Client], Awaitable[Any]]) -> An
     return asyncio.run(go())
 
 
-def _activate_second_challenge() -> None:
-    """Select the skill, pin cs-fnd-001, then continue to the runner challenge."""
+def _activate_runner_challenge() -> None:
+    """Select the skill and advance past the manual challenges to the runner challenge."""
     assert runner.invoke(app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(app, ["challenge", "next"]).exit_code == 0
+    assert runner.invoke(app, ["continue"]).exit_code == 0
     assert runner.invoke(app, ["continue"]).exit_code == 0
 
 
 def _activate_first_challenge() -> None:
-    """Select the skill and pin cs-fnd-001, which declares no automated checks."""
+    """Select the skill and pin cs-fnd-007, which declares no automated checks."""
     assert runner.invoke(app, ["path", "use", SKILL_ID]).exit_code == 0
     assert runner.invoke(app, ["challenge", "next"]).exit_code == 0
 
@@ -128,7 +129,7 @@ def _provisioned_workspace() -> Path:
 
 def _capture_submission() -> None:
     """Activate the runner challenge, write a solution, and capture an immutable submission."""
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["submit"]).exit_code == 0
@@ -203,13 +204,13 @@ def test_list_skills_returns_structured_summaries() -> None:
     assert structured["total"] == 3
     item = structured["items"][0]
     assert item["id"] == SKILL_ID
-    assert item["challenge_count"] == 6
+    assert item["challenge_count"] == 8
     # The structured payload and the text block agree.
     assert json.loads(result.content[0].text) == structured
 
 
 def test_get_challenge_defaults_to_the_active_challenge() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     async def script(client: Client) -> Any:
         return await client.call_tool("hsf_get_challenge", {})
@@ -219,7 +220,7 @@ def test_get_challenge_defaults_to_the_active_challenge() -> None:
     assert result.is_error is False
     info = result.structured_content
     assert info is not None
-    assert info["id"] == SECOND
+    assert info["id"] == RUNNER
     assert info["has_checks"] is True
     assert info["adapter"] == "python-pytest"
     assert info["checks_source"] == "canonical"
@@ -262,7 +263,7 @@ def test_get_current_assignment_without_a_path_is_an_actionable_error() -> None:
 
 
 def test_get_current_assignment_reports_status_and_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     async def script(client: Client) -> Any:
         return await client.call_tool("hsf_get_current_assignment", {})
@@ -272,10 +273,10 @@ def test_get_current_assignment_reports_status_and_consent_scope() -> None:
     assert result.is_error is False
     status = result.structured_content
     assert status is not None
-    assert status["challenge_id"] == SECOND
+    assert status["challenge_id"] == RUNNER
     assert status["status"] == "created"
     consent = status["consent"]
-    assert consent["challenge_id"] == SECOND
+    assert consent["challenge_id"] == RUNNER
     assert consent["adapter"] == "python-pytest"
     assert consent["checks_source"] == "canonical"
     assert consent["checks_digest"]
@@ -294,7 +295,7 @@ def test_select_path_records_the_choice_without_creating_an_assignment() -> None
     selection = result.structured_content
     assert selection is not None
     assert selection["skill_id"] == SKILL_ID
-    assert selection["challenge_count"] == 6
+    assert selection["challenge_count"] == 8
     # Selecting a path is not a progression decision: no assignment exists yet.
     assert _runtime().progression_service().history() == ()
 
@@ -409,7 +410,7 @@ def test_cli_and_mcp_share_the_same_use_cases() -> None:
 
 
 def test_read_only_tools_do_not_mutate_progress() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     runtime = _runtime()
 
     def snapshot() -> tuple[str, int, int]:
@@ -439,7 +440,7 @@ def test_read_only_tools_do_not_mutate_progress() -> None:
 
 
 def test_run_checks_without_confirmation_reports_the_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     async def script(client: Client) -> Any:
@@ -456,7 +457,7 @@ def test_run_checks_without_confirmation_reports_the_consent_scope() -> None:
 
 
 def test_run_checks_without_confirmation_does_not_record_evidence() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
 
@@ -469,7 +470,7 @@ def test_run_checks_without_confirmation_does_not_record_evidence() -> None:
 
 
 def test_run_checks_runs_the_declared_checks_when_confirmed() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
 
@@ -490,7 +491,7 @@ def test_run_checks_runs_the_declared_checks_when_confirmed() -> None:
 
 
 def test_run_checks_rejects_a_stale_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     async def script(client: Client) -> Any:
@@ -506,7 +507,7 @@ def test_run_checks_rejects_a_stale_consent_scope() -> None:
 
 
 def test_run_checks_accepts_a_matching_consent_scope() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
 
@@ -541,7 +542,7 @@ def test_run_checks_on_a_manual_challenge_reports_no_checks() -> None:
 
 
 def test_submit_without_confirmation_does_not_capture() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
     runtime = _runtime()
 
@@ -557,7 +558,7 @@ def test_submit_without_confirmation_does_not_capture() -> None:
 
 
 def test_submit_captures_an_immutable_snapshot_when_confirmed() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     async def script(client: Client) -> Any:
@@ -569,13 +570,13 @@ def test_submit_captures_an_immutable_snapshot_when_confirmed() -> None:
     outcome = result.structured_content
     assert outcome is not None
     assert outcome["captured"] is True
-    assert outcome["challenge_id"] == SECOND
+    assert outcome["challenge_id"] == RUNNER
     assert outcome["submission"]["attempt_number"] == 1
     assert outcome["submission"]["recoverable"] is True
 
 
 def test_submit_rejects_a_stale_content_digest() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     async def script(client: Client) -> Any:
@@ -588,7 +589,7 @@ def test_submit_rejects_a_stale_content_digest() -> None:
 
 
 def test_submit_appends_a_second_attempt_rather_than_overwriting() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     _provisioned_workspace()
 
     async def script(client: Client) -> tuple[Any, Any]:
@@ -611,7 +612,7 @@ def test_submit_appends_a_second_attempt_rather_than_overwriting() -> None:
 
 
 def test_get_assessment_context_reports_only_existing_evidence() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
 
     async def script(client: Client) -> Any:
@@ -635,7 +636,7 @@ def test_get_assessment_context_reports_only_existing_evidence() -> None:
     assert result.is_error is False
     context = result.structured_content
     assert context is not None
-    assert context["challenge_id"] == SECOND
+    assert context["challenge_id"] == RUNNER
     assert len(context["evidence"]) == 1
     assert context["evidence"][0]["status"] == "passed"
     assert context["evidence"][0]["authoritative"] is True
@@ -647,7 +648,7 @@ def test_get_assessment_context_reports_only_existing_evidence() -> None:
 
 def test_recorded_assessment_is_readable_through_mcp() -> None:
     """The CLI records an assessment; MCP returns that same stored result (acceptance 9)."""
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
     assert runner.invoke(app, ["test", "--yes"]).exit_code == 0
@@ -681,7 +682,7 @@ def test_assessment_detail_surfaces_ai_evaluator_provenance() -> None:
         id="asm-provenance",
         submission_id="sub-1",
         assignment_id="asg-1",
-        challenge_id=SECOND,
+        challenge_id=RUNNER,
         challenge_version="1.0.0",
         content_digest="content-digest",
         manifest_digest="manifest-digest",
@@ -858,7 +859,7 @@ def test_submit_before_workspace_prepared_returns_bounded_error(tmp_path: Path) 
 
 
 def test_continue_resolves_the_next_challenge() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     async def script(client: Client) -> Any:
         return await client.call_tool("hsf_continue", {"reason": "ready for the next one"})
@@ -869,7 +870,7 @@ def test_continue_resolves_the_next_challenge() -> None:
     outcome = result.structured_content
     assert outcome is not None
     assert outcome["action"] == "continue"
-    assert outcome["next_challenge_id"] == THIRD
+    assert outcome["next_challenge_id"] == FOURTH
     assert outcome["path_complete"] is False
 
 
@@ -877,12 +878,12 @@ def test_continue_resolves_the_next_challenge() -> None:
 
 
 def test_resources_are_readable_and_structured() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     async def script(client: Client) -> dict[str, str]:
         skill = await client.read_resource(f"hsf://skill/{SKILL_ID}")
-        challenge = await client.read_resource(f"hsf://challenge/{SECOND}")
-        rubric = await client.read_resource(f"hsf://rubric/{SECOND}")
+        challenge = await client.read_resource(f"hsf://challenge/{RUNNER}")
+        rubric = await client.read_resource(f"hsf://rubric/{RUNNER}")
         assignment = await client.read_resource("hsf://assignment/current")
         return {
             "skill": _resource_text(skill),
@@ -894,9 +895,9 @@ def test_resources_are_readable_and_structured() -> None:
     contents = _session(_runtime(), script)
 
     assert json.loads(contents["skill"])["id"] == SKILL_ID
-    assert json.loads(contents["challenge"])["id"] == SECOND
+    assert json.loads(contents["challenge"])["id"] == RUNNER
     assert contents["rubric"].strip()
-    assert json.loads(contents["assignment"])["challenge_id"] == SECOND
+    assert json.loads(contents["assignment"])["challenge_id"] == RUNNER
 
 
 def _leaf_errors(error: BaseException) -> list[BaseException]:
@@ -946,7 +947,7 @@ def test_rubric_resource_is_bounded(tmp_path: Path) -> None:
 
 
 def test_practice_briefing_prompt_describes_the_boundary() -> None:
-    _activate_second_challenge()
+    _activate_runner_challenge()
 
     async def script(client: Client) -> str:
         prompt = await client.get_prompt("hsf-practice-briefing")
@@ -956,7 +957,7 @@ def test_practice_briefing_prompt_describes_the_boundary() -> None:
 
     assert "not an enforced sandbox" in text
     assert "MCP cannot disable" in text
-    assert SECOND in text
+    assert RUNNER in text
 
 
 # -- Output hygiene (acceptance 6) ------------------------------------------
@@ -964,7 +965,7 @@ def test_practice_briefing_prompt_describes_the_boundary() -> None:
 
 def test_outputs_never_leak_paths_or_secrets(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HSF_MCP_TEST_SECRET", "s3cr3t-value-do-not-leak")
-    _activate_second_challenge()
+    _activate_runner_challenge()
     workspace = _provisioned_workspace()
     (workspace / "starter" / "solution.py").write_text(CORRECT_SOLUTION, encoding="utf-8")
 

@@ -1,0 +1,47 @@
+id: py-eng-005
+version: 1.0.0
+title: "Foundations Bridge: Predict Identity and Mutation"
+summary: Predict how aliasing, mutation, rebinding, shallow copies, and == versus is behave in six short Python snippets.
+skill_id: programming-languages/python-engineering
+sequence: 1
+difficulty: L1
+estimated_minutes: 20
+type: analysis
+objectives:
+  - Predict whether two names refer to the same object or to equal independent objects.
+  - Predict how mutating a list through one alias affects another name.
+  - Distinguish rebinding from mutation and equality from identity.
+competencies:
+  - id: python-object-model
+    dimensions: [knowledge, application]
+prerequisites: []
+constraints:
+  - Predict each result by hand before running the snippet.
+  - Explain each answer using identity, mutability, or rebinding.
+  - Treat the snippets exactly as written.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: predictions
+    description: Complete predictions.md with the predicted output and an object-model explanation for each snippet.
+    required: true
+    path: predictions.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [bridge, python, identity, mutability, aliasing, foundations]

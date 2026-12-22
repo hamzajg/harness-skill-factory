@@ -827,7 +827,7 @@ def test_assessment_json_round_trips_and_stays_stable(tmp_path: Path) -> None:
 # -- CLI surface (acceptance 9) ---------------------------------------------
 
 cli_runner = CliRunner()
-_REAL_SECOND = support.REAL_SECOND_CHALLENGE
+_REAL_RUNNER = support.REAL_RUNNER_CHALLENGE
 
 
 def _isolate_published_catalogue(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -835,9 +835,10 @@ def _isolate_published_catalogue(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     monkeypatch.setenv("HSF_CONTENT_ROOT", str(resources.content_root()))
 
 
-def _activate_real_second_challenge() -> None:
+def _activate_real_runner_challenge() -> None:
     assert cli_runner.invoke(app, ["path", "use", support.REAL_SKILL_ID]).exit_code == 0
     assert cli_runner.invoke(app, ["challenge", "next"]).exit_code == 0
+    assert cli_runner.invoke(app, ["continue"]).exit_code == 0
     assert cli_runner.invoke(app, ["continue"]).exit_code == 0
 
 
@@ -850,14 +851,14 @@ def _real_provisioned_workspace() -> Path:
 
 def test_cli_review_and_report_agree_on_the_stored_assessment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _isolate_published_catalogue(monkeypatch, tmp_path)
-    _activate_real_second_challenge()
+    _activate_real_runner_challenge()
     _real_provisioned_workspace()
     assert cli_runner.invoke(app, ["submit"]).exit_code == 0
 
     reviewed = cli_runner.invoke(app, ["review", "--json"])
     assert reviewed.exit_code == 0
     recorded: dict[str, Any] = json.loads(reviewed.stdout)
-    assert recorded["challenge_id"] == _REAL_SECOND
+    assert recorded["challenge_id"] == _REAL_RUNNER
     assert recorded["status"] == "not_run"
     assert recorded["verdict"] == "not_determined"
 
@@ -871,7 +872,7 @@ def test_cli_review_and_report_agree_on_the_stored_assessment(monkeypatch: pytes
 
 def test_cli_review_records_supplied_qualitative_judgements(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _isolate_published_catalogue(monkeypatch, tmp_path)
-    _activate_real_second_challenge()
+    _activate_real_runner_challenge()
     _real_provisioned_workspace()
     assert cli_runner.invoke(app, ["submit"]).exit_code == 0
 
@@ -902,7 +903,7 @@ def test_cli_review_records_supplied_qualitative_judgements(monkeypatch: pytest.
 
 def test_cli_review_rejects_an_invalid_judgements_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _isolate_published_catalogue(monkeypatch, tmp_path)
-    _activate_real_second_challenge()
+    _activate_real_runner_challenge()
     _real_provisioned_workspace()
     assert cli_runner.invoke(app, ["submit"]).exit_code == 0
 

@@ -1,0 +1,56 @@
+id: cs-fnd-008
+version: 1.0.0
+title: "Capstone: Design a Cache with Eviction and Invalidation"
+summary: Design a bounded cache that balances latency, memory, eviction, TTL expiry, and invalidation constraints, and defend the design under failure conditions.
+skill_id: computer-science/fundamentals
+sequence: 8
+difficulty: L4
+estimated_minutes: 75
+type: design
+objectives:
+  - Model a read-heavy workload with explicit latency, memory, TTL, and invalidation requirements.
+  - Compare candidate eviction, expiry, and invalidation designs under those constraints.
+  - Specify the chosen data structures, memory accounting, concurrency approach, and invalidation protocol.
+  - Identify non-obvious failure modes and define evidence that would justify revisiting the design.
+competencies:
+  - id: data-structure-selection
+    dimensions: [knowledge, application, judgment]
+  - id: algorithm-analysis
+    dimensions: [knowledge, application, judgment]
+prerequisites: [cs-fnd-003, cs-fnd-005, cs-fnd-006]
+constraints:
+  - Justify capacity and eviction choices with explicit arithmetic and stated assumptions.
+  - Address stale reads, invalidation races, and memory overhead, not only hit rate.
+  - Do not assume an operation is O(1) or state a latency budget without naming its conditions.
+  - Acknowledge failure modes such as eviction storms, hot keys, and clock skew.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: design
+    description: Create design.md with the workload model, compared options, chosen cache design, and capacity arithmetic.
+    required: true
+    path: design.md
+    format: markdown
+  - id: risks
+    description: Create risks.md listing failure modes, mitigations, observability signals, and conditions that would change the design.
+    required: true
+    path: risks.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [capstone, cache, lru, ttl, invalidation, design, complexity]

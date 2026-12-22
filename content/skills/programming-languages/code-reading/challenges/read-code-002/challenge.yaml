@@ -32,6 +32,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
 execution:
   mode: manual
 assessment:

@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major compatibility or reasoning gaps
+    2: Partially correct; audit, timeline, or rollback incomplete
+    3: Meets the stated expectation
+    4: Complete migration plan with precise breaking-change audit, shims, verification, and rollback evidence
+criteria:
+  - id: breaking-change-audit
+    title: Breaking-change audit
+    competency_id: python-boundary-validation
+    weight: 0.25
+    expectation: Inventories every v1 public API change and classifies its compatibility impact and affected users.
+  - id: deprecation-and-shims
+    title: Deprecation policy and shims
+    competency_id: python-object-model
+    weight: 0.30
+    expectation: Defines a concrete warning and support timeline and separates compatibility shims from the strict v2 API.
+  - id: verification-and-release
+    title: Verification and release plan
+    competency_id: python-packaging
+    weight: 0.25
+    expectation: Names tests and smoke checks as evidence, includes before/after migration examples, and aligns with semantic versioning and packaging policy.
+  - id: rollback-and-risks
+    title: Rollback and risks
+    competency_id: python-packaging
+    weight: 0.20
+    expectation: Provides rollback triggers, configuration and data compatibility, procedures, and residual risks.

@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major object-model reasoning gaps
+    2: Partially correct; aliasing or rebinding explanation missing
+    3: Meets the stated expectation
+    4: Correct predictions with precise identity, mutability, and aliasing reasoning
+criteria:
+  - id: identity-vs-equality
+    title: Identity versus equality
+    competency_id: python-object-model
+    weight: 0.30
+    expectation: Correctly predicts equality and identity results for Snippets 2, 5, and relevant aliases.
+  - id: mutation-and-aliasing
+    title: Mutation and aliasing
+    competency_id: python-object-model
+    weight: 0.40
+    expectation: Correctly predicts aliasing, shallow-copy, and parameter-mutation behaviour for Snippets 1, 4, and 6.
+  - id: rebinding
+    title: Rebinding and immutability
+    competency_id: python-object-model
+    weight: 0.15
+    expectation: Correctly explains Snippet 3 and parameter reassignment as rebinding rather than mutation.
+  - id: reasoning
+    title: Object-model reasoning
+    competency_id: python-object-model
+    weight: 0.15
+    expectation: Uses accurate object-model terms and explains each answer rather than listing outputs.

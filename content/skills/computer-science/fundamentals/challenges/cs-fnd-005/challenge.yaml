@@ -3,7 +3,7 @@ version: 1.0.0
 title: Build a Bounded LRU Cache
 summary: Implement a fixed-capacity least-recently-used cache with O(1) get and put using a hash map plus linked ordering.
 skill_id: computer-science/fundamentals
-sequence: 5
+sequence: 6
 difficulty: L3
 estimated_minutes: 60
 type: code
@@ -44,6 +44,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
   - starter/__init__.py
   - starter/solution.py
   - tests/test_solution.py

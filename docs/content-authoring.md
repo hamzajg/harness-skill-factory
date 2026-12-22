@@ -22,6 +22,8 @@ A challenge must have one coherent core learning objective, bounded scope, under
 - List a check in `assets` as well only when the learner needs a local copy to read or run. Never rely on the workspace copy as the scored check.
 - Prefer a root-pinned test configuration (for example a `pytest.ini` with `pythonpath = .`) so the declared check command behaves the same from any working directory and under the runner adapter.
 - Declare each challenge competency by `id` and `dimensions` only. Put all weighting in the rubric: every criterion names its `competency_id` and its `weight`, and the weights sum to `1.0`.
+- Include human-readable anchors in `scale.labels` for every rubric level so scoring expectations are consistent across challenges.
+- Provide a graduated `hints.md` asset for each challenge that moves from a conceptual nudge to a guided checkpoint without disclosing the solution; declare it in `assets` so learners receive it in the workspace.
 - A pass threshold, if declared, is a value on the rubric scale compared against the weighted mean of the assessed criteria.
 
 ## Project environments

@@ -3,7 +3,7 @@ version: 1.0.0
 title: Choose the Right Data Structure
 summary: Compare data-structure options for a workload and defend a selection against explicit constraints.
 skill_id: computer-science/fundamentals
-sequence: 3
+sequence: 5
 difficulty: L3
 estimated_minutes: 50
 type: design
@@ -38,6 +38,7 @@ deliverables:
     format: markdown
 assets:
   - problem.md
+  - hints.md
 execution:
   mode: manual
 assessment:

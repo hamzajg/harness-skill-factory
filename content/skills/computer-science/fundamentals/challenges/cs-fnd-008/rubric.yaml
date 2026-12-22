@@ -1,0 +1,31 @@
+version: 1.0.0
+scale:
+  min: 0
+  max: 4
+  labels:
+    0: Not demonstrated or materially incorrect
+    1: Major reasoning gaps or ignores core constraints
+    2: Partially correct; design or risk analysis misses important constraints
+    3: Meets the stated expectation
+    4: Defensible design with precise memory, latency, invalidation, and failure-mode reasoning
+criteria:
+  - id: workload-and-budget
+    title: Workload model and capacity budget
+    competency_id: data-structure-selection
+    weight: 0.25
+    expectation: Converts the scenario into explicit assumptions and shows consistent capacity arithmetic including metadata overhead.
+  - id: design-choice
+    title: Data-structure and eviction design
+    competency_id: data-structure-selection
+    weight: 0.30
+    expectation: Compares at least three plausible designs and recommends one with concrete structures, complexity, and trade-offs.
+  - id: invalidation-and-failure-modes
+    title: Invalidation and failure modes
+    competency_id: algorithm-analysis
+    weight: 0.25
+    expectation: Specifies the invalidation protocol, stale-read bounds, races, and at least five failure modes with mitigations and signals.
+  - id: evidence-and-revisit
+    title: Evidence and revisit conditions
+    competency_id: algorithm-analysis
+    weight: 0.20
+    expectation: States assumptions behind latency or complexity claims, rollout and rollback considerations, and conditions that would change the design.

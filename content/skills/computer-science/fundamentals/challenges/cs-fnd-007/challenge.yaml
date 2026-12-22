@@ -1,0 +1,47 @@
+id: cs-fnd-007
+version: 1.0.0
+title: "Foundations Bridge: Count Loop Work"
+summary: Count how many times marked lines run in three short loops and express the counts as formulas in n.
+skill_id: computer-science/fundamentals
+sequence: 1
+difficulty: L1
+estimated_minutes: 20
+type: analysis
+objectives:
+  - Count loop iterations for concrete input sizes by hand.
+  - Write a formula in n for a single loop, a nested loop, and a halving loop.
+  - Explain how each count changes when n doubles.
+competencies:
+  - id: algorithm-analysis
+    dimensions: [knowledge, application]
+prerequisites: []
+constraints:
+  - Reason by hand; do not run benchmarks or timing comparisons.
+  - Count a specific marked line, not "the loop in general".
+  - Show arithmetic for the small inputs before stating each formula.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: bridge
+    description: Complete bridge.md with counts for n=4 and n=8, a formula in n, and the doubling effect for all three snippets.
+    required: true
+    path: bridge.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [bridge, loops, counting, complexity, foundations]

@@ -1,0 +1,58 @@
+id: py-eng-006
+version: 1.0.0
+title: "Capstone: Plan a Safe Major-Version API Migration"
+summary: Plan a major-version evolution of a small Python library with a breaking-change audit, compatibility shims, deprecation timeline, verification, and rollback.
+skill_id: programming-languages/python-engineering
+sequence: 6
+difficulty: L4
+estimated_minutes: 70
+type: design
+objectives:
+  - Inventory breaking changes in an existing public Python API and classify their compatibility risk.
+  - Define a deprecation and migration policy with explicit support windows and compatibility shims.
+  - Plan verification, staged rollout, and rollback for a major-version transition.
+  - Align the migration with semantic versioning and packaging decisions.
+competencies:
+  - id: python-packaging
+    dimensions: [knowledge, application, judgment]
+  - id: python-boundary-validation
+    dimensions: [application, judgment]
+  - id: python-object-model
+    dimensions: [application, judgment]
+prerequisites: [py-eng-001, py-eng-003, py-eng-004]
+constraints:
+  - Treat the existing public API as a contract; do not silently change behaviour in a patch release.
+  - Preserve a rollback path that does not corrupt user configuration or stored data.
+  - Separate compatibility shims from the new strict API and state when shims are removed.
+  - Do not claim migration safety without naming the tests or checks that provide evidence.
+practice_modes: [pure-craft, ai-mentor, engineering-review]
+ai_policy:
+  implementation_generation: not-applicable
+  hint_level: graduated
+  external_context_transfer_requires_consent: true
+languages: []
+deliverables:
+  - id: migration-plan
+    description: Create migration-plan.md with the breaking-change audit, deprecation timeline, shim design, and verification plan.
+    required: true
+    path: migration-plan.md
+    format: markdown
+  - id: rollback-plan
+    description: Create rollback-plan.md with rollback triggers, data/config compatibility, procedures, and residual risks.
+    required: true
+    path: rollback-plan.md
+    format: markdown
+assets:
+  - problem.md
+  - hints.md
+execution:
+  mode: manual
+assessment:
+  rubric: rubric.yaml
+  automated_checks: []
+  pass_threshold: 3
+  pass_required_for_completion: false
+progression:
+  unlock_policy: attempted
+  allow_skip: true
+tags: [capstone, python, api-versioning, deprecation, migration, rollback, design]

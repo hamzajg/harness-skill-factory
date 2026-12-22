@@ -44,6 +44,7 @@ def _prepare_submission() -> str:
     _ok(["path", "use", SKILL_ID])
     _ok(["challenge", "next"])
     _ok(["continue"])
+    _ok(["continue"])
     _ok(["challenge", "next"])
     page = _ok(["open", "--print"]).stdout.split("Open this page in your browser: ", 1)[1].strip()
     workspace = Path(page).parent
@@ -62,7 +63,7 @@ def test_export_writes_readable_metadata_and_captured_files(tmp_path: Path) -> N
     result = _ok(["export", "--out", str(out), "--json"])
 
     summary = json.loads(result.stdout)
-    assert summary["assignments"] == 2
+    assert summary["assignments"] == 3
     assert summary["submissions"] == 1
     assert summary["assessments"] == 1
     assert summary["files"] >= 2
@@ -128,7 +129,7 @@ def test_site_escapes_content_and_shows_feedback(tmp_path: Path) -> None:
     result = _ok(["site", "--out", str(out), "--yes", "--json"])
 
     summary = json.loads(result.stdout)
-    assert summary["pages"] == 3
+    assert summary["pages"] == 4
     index = (out / "index.html").read_text(encoding="utf-8")
     assert "cs-fnd-002" in index and "cs-fnd-001" in index
     pages = list((out / "assignments").glob("*.html"))

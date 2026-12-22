@@ -40,3 +40,36 @@
 .problem-html blockquote {
   @apply border-l-4 border-slate-300 pl-4 italic text-slate-600;
 }
+.problem-html .code-tabs {
+  margin: 1rem 0;
+}
+.problem-html .code-tabs input {
+  display: none;
+}
+.problem-html .code-tabs label {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #d1d5db;
+  border-bottom: none;
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: #eef0f3;
+  color: #374151;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.problem-html .code-tabs input:checked + label {
+  background: #f6f7f9;
+  color: #111827;
+  font-weight: 600;
+}
+.problem-html .code-tabs__panel {
+  display: none;
+}
+.problem-html .code-tabs input:checked + label + .code-tabs__panel {
+  display: block;
+}
+.problem-html .code-tabs__panel pre {
+  margin-top: 0;
+  border-radius: 0 0.4rem 0.4rem 0.4rem;
+}

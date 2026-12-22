@@ -71,9 +71,12 @@ pre code { background: none; padding: 0; }
 .code-tabs:has(.code-tabs__tablist > input:nth-of-type(7):checked) .code-tabs__panels > .code-tabs__panel:nth-child(7),
 .code-tabs:has(.code-tabs__tablist > input:nth-of-type(8):checked) .code-tabs__panels > .code-tabs__panel:nth-child(8),
 .code-tabs:has(.code-tabs__tablist > input:nth-of-type(9):checked) .code-tabs__panels > .code-tabs__panel:nth-child(9),
-.code-tabs:has(.code-tabs__tablist > input:nth-of-type(10):checked) .code-tabs__panels > .code-tabs__panel:nth-child(10),
-.code-tabs:has(.code-tabs__tablist > input:nth-of-type(11):checked) .code-tabs__panels > .code-tabs__panel:nth-child(11),
-.code-tabs:has(.code-tabs__tablist > input:nth-of-type(12):checked) .code-tabs__panels > .code-tabs__panel:nth-child(12) { display: block; }
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(10):checked)
+  .code-tabs__panels > .code-tabs__panel:nth-child(10),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(11):checked)
+  .code-tabs__panels > .code-tabs__panel:nth-child(11),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(12):checked)
+  .code-tabs__panels > .code-tabs__panel:nth-child(12) { display: block; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
 th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 details { margin: 0.5rem 0; }

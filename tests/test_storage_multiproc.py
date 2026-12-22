@@ -11,13 +11,14 @@ import contextlib
 import multiprocessing
 import time
 from pathlib import Path
+from typing import Any
 
 from hsf.artifacts.store import FileSystemArtifactStore, storage_lock
 from hsf.persistence.database import Database
 from hsf.persistence.submissions import SqliteSubmissionRecorder, SqliteSubmissionRepository
 
 
-def _holder(root: str, started, release) -> None:
+def _holder(root: str, started: Any, release: Any) -> None:
     from pathlib import Path
 
     with storage_lock(Path(root)):
@@ -25,7 +26,7 @@ def _holder(root: str, started, release) -> None:
         release.wait(timeout=10)
 
 
-def _pruner(root: str, result) -> None:
+def _pruner(root: str, result: Any) -> None:
     from pathlib import Path
 
     from hsf.artifacts.store import FileSystemArtifactStore
@@ -67,7 +68,7 @@ def test_storage_lock_serializes_across_processes(tmp_path: Path) -> None:
 
 def _setup_submission(root: Path, db_path: Path, reference: str) -> None:
     from hsf.artifacts.snapshot import WorkspaceImage
-    from hsf.domain.submission import Submission
+    from hsf.domain.submission import Submission, SubmissionFile
 
     db = Database(db_path)
     db.apply_migrations()
@@ -112,7 +113,7 @@ def _setup_submission(root: Path, db_path: Path, reference: str) -> None:
     staging = store.create_staging()
     (staging / "files").mkdir(parents=True, exist_ok=True)
     (staging / "files" / "app.py").write_text("print('hi')\n", encoding="utf-8")
-    from hsf.artifacts.manifest import StoredManifest, SubmissionFile, write_manifest
+    from hsf.artifacts.manifest import StoredManifest, write_manifest
     from hsf.domain.submission import compute_manifest_digest
 
     files = (SubmissionFile(path="app.py", size_bytes=11, sha256="a" * 64),)
@@ -124,7 +125,7 @@ def _setup_submission(root: Path, db_path: Path, reference: str) -> None:
     )
 
 
-def _prune_process(root: str, db_path: str, result) -> None:
+def _prune_process(root: str, db_path: str, result: Any) -> None:
     from pathlib import Path
 
     from hsf.application.storage import StorageService
@@ -165,10 +166,10 @@ def _publisher(root: str) -> None:
     import time
     from pathlib import Path
 
-    from hsf.artifacts.manifest import StoredManifest, SubmissionFile, write_manifest
+    from hsf.artifacts.manifest import StoredManifest, write_manifest
     from hsf.artifacts.snapshot import WorkspaceImage
     from hsf.artifacts.store import FileSystemArtifactStore
-    from hsf.domain.submission import compute_manifest_digest
+    from hsf.domain.submission import SubmissionFile, compute_manifest_digest
 
     store = FileSystemArtifactStore(Path(root))
     for index in range(5):

@@ -59,19 +59,25 @@ def _tabbed_code_blocks(html: str) -> str:
         run = match.group(0)
         blocks = list(_BLOCK_RE.finditer(run))
         group_id = next(group_ids)
-        parts: list[str] = ['<div class="code-tabs">']
+        tabs: list[str] = [
+            '<div class="code-tabs">',
+            '<div class="code-tabs__tablist" role="tablist" aria-label="Code languages">',
+        ]
+        panels: list[str] = ['<div class="code-tabs__panels">']
         for index, block in enumerate(blocks):
             language = block.group(1)
             code = block.group(2)
             tab_id = f"code-tab-{group_id}-{index}"
             checked = " checked" if index == 0 else ""
-            parts.append(f'<input type="radio" name="code-tab-{group_id}" id="{tab_id}"{checked}>')
-            parts.append(f'<label for="{tab_id}">{escape(_language_label(language))}</label>')
-            parts.append(
-                f'<div class="code-tabs__panel"><pre><code class="language-{language}">{code}</code></pre></div>'
+            tabs.append(f'<input type="radio" name="code-tab-{group_id}" id="{tab_id}"{checked}>')
+            tabs.append(f'<label for="{tab_id}" role="tab">{escape(_language_label(language))}</label>')
+            panels.append(
+                f'<div class="code-tabs__panel" role="tabpanel">'
+                f'<pre><code class="language-{language}">{code}</code></pre></div>'
             )
-        parts.append("</div>")
-        return "".join(parts)
+        tabs.append("</div>")
+        panels.append("</div>")
+        return "".join(tabs + panels + ["</div>"])
 
     return _RUN_RE.sub(replace_run, html)
 

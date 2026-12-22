@@ -49,14 +49,31 @@ pre { background: #f6f7f9; color: #111827; padding: 0.75rem 1rem; border-radius:
 code { background: #eef0f3; color: #111827; padding: 0.1rem 0.3rem; border-radius: 0.25rem; }
 pre code { background: none; padding: 0; }
 .code-tabs { margin: 1rem 0; }
-.code-tabs input { display: none; }
-.code-tabs label { display: inline-block; margin-right: 0.35rem; padding: 0.25rem 0.7rem;
-  border: 1px solid #d1d5db; border-bottom: none; border-radius: 0.4rem 0.4rem 0 0;
-  background: #eef0f3; color: #374151; cursor: pointer; font-size: 0.85rem; }
-.code-tabs input:checked + label { background: #f6f7f9; color: #111827; font-weight: 600; }
+.code-tabs input {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.code-tabs__tablist { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid #e2e8f0; }
+.code-tabs__tablist label { margin-bottom: -1px; padding: 0.45rem 0.75rem;
+  border-bottom: 2px solid transparent; color: #64748b; cursor: pointer;
+  font-size: 0.85rem; font-weight: 500; }
+.code-tabs__tablist input:checked + label { border-bottom-color: #4f46e5; color: #4f46e5; font-weight: 600; }
+.code-tabs__tablist input:focus-visible + label { outline: 2px solid #6366f1; outline-offset: -2px;
+  border-radius: 0.25rem 0.25rem 0 0; }
 .code-tabs__panel { display: none; }
-.code-tabs input:checked + label + .code-tabs__panel { display: block; }
-.code-tabs__panel pre { margin-top: 0; border-radius: 0 0.4rem 0.4rem 0.4rem; }
+.code-tabs__panel pre { margin-top: 0.75rem; border-radius: 0.375rem; }
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(1):checked) .code-tabs__panels > .code-tabs__panel:nth-child(1),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(2):checked) .code-tabs__panels > .code-tabs__panel:nth-child(2),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(3):checked) .code-tabs__panels > .code-tabs__panel:nth-child(3),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(4):checked) .code-tabs__panels > .code-tabs__panel:nth-child(4),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(5):checked) .code-tabs__panels > .code-tabs__panel:nth-child(5),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(6):checked) .code-tabs__panels > .code-tabs__panel:nth-child(6),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(7):checked) .code-tabs__panels > .code-tabs__panel:nth-child(7),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(8):checked) .code-tabs__panels > .code-tabs__panel:nth-child(8),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(9):checked) .code-tabs__panels > .code-tabs__panel:nth-child(9),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(10):checked) .code-tabs__panels > .code-tabs__panel:nth-child(10),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(11):checked) .code-tabs__panels > .code-tabs__panel:nth-child(11),
+.code-tabs:has(.code-tabs__tablist > input:nth-of-type(12):checked) .code-tabs__panels > .code-tabs__panel:nth-child(12) { display: block; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
 th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
 details { margin: 0.5rem 0; }

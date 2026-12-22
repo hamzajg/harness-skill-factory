@@ -121,6 +121,22 @@ def test_markdown_renderer_escapes_and_disables_raw_html() -> None:
     assert "&amp;" in html
 
 
+def test_consecutive_fenced_blocks_render_as_grouped_tabs() -> None:
+    source = "```python\nprint(1)\n```\n\n```java\nSystem.out.println(1);\n```\n"
+
+    html = render_markdown(source)
+
+    assert html.count('class="code-tabs"') == 1
+    assert 'class="code-tabs__tablist" role="tablist"' in html
+    assert 'class="code-tabs__panels"' in html
+    # Labels must all appear in the tab strip before any panel, so selecting a
+    # later tab cannot move its label onto a different row.
+    assert html.index('class="code-tabs__panels"') > html.rindex('role="tab"')
+    assert html.count('role="tabpanel"') == 2
+    assert 'class="language-python"' in html
+    assert 'class="language-java"' in html
+
+
 def test_template_metadata_is_autoescaped(tmp_path: Path) -> None:
     root = support.write_demo_catalogue(tmp_path / "content", problem="plain\n")
     challenge_yaml = root / "skills" / "demo" / "skill" / "challenges" / support.DEMO_CHALLENGE_ID / "challenge.yaml"

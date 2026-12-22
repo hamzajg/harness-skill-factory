@@ -73,7 +73,7 @@ export function Layout({ token, onTokenChange, activeNav, onNavigate, children }
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Harness Skill Factory</p>
-                <h1 className="text-lg font-semibold text-slate-900">Engineering practice</h1>
+                <h1 className="text-lg font-semibold text-slate-900">Practice that builds confidence</h1>
               </div>
               <nav aria-label="Main" className="flex gap-1">
                 {navButton("home", "Home")}

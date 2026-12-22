@@ -31,7 +31,7 @@ def serve(
     ] = DEFAULT_SERVE_HOST,
     port: Annotated[int, typer.Option("--port", help="TCP port to listen on.")] = DEFAULT_SERVE_PORT,
 ) -> None:
-    """Serve the versioned local REST API over HTTP (loopback by default).
+    """Serve the local REST API and browser practice UI (loopback by default).
 
     The server reuses the shared runtime composition root, so it reads and writes
     the same local HSF home, database, and content catalogue as every other
@@ -57,6 +57,7 @@ def serve(
     typer.echo(f"  OpenAPI document: {url}/openapi.json")
     if (resources.web_root() / "index.html").is_file():
         typer.echo(f"  Web UI:           {url}/")
+        typer.echo("  Open the Web UI to browse skill paths, start challenges, and prepare practice workspaces.")
     if is_loopback_host(host):
         typer.echo("  Binding is local-only; reads are open and writes require the bearer token below.")
         typer.echo(f"  Bearer token (write requests): {token}")

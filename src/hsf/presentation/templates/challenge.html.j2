@@ -97,7 +97,7 @@
 </header>
 
 <section>
-  <h2>Objectives</h2>
+  <h2>Practice Objectives</h2>
   <ul>
   {% for objective in challenge.objectives %}
     <li>{{ objective }}</li>
@@ -107,7 +107,7 @@
 
 {% if challenge.competencies %}
 <section>
-  <h2>Competencies</h2>
+  <h2>Competence Areas</h2>
   <ul>
   {% for competency in challenge.competencies %}
     <li><code>{{ competency.id }}</code> — {{ competency.dimensions | join(", ") }}</li>
@@ -128,7 +128,7 @@
 {% endif %}
 
 <section>
-  <h2>Deliverables</h2>
+  <h2>Practice Deliverables</h2>
   <ul>
   {% for deliverable in challenge.deliverables %}
     <li class="deliverable{% if deliverable.required %} required{% endif %}">{{ deliverable.description }}{% if deliverable.path %} — <code>{{ deliverable.path }}</code>{% endif %}</li>

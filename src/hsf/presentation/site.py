@@ -176,13 +176,14 @@ def _index_page(export: ProgressExport) -> str:
         ]
     )
     body = (
-        '<header>\n<p class="meta">Harness Skill Factory</p>\n<h1>Progress</h1>\n'
+        '<header>\n<p class="meta">Harness Skill Factory</p>\n<h1>Practice progress</h1>\n'
+        '<p class="meta">Every verdict on this page is backed by recorded attempts and check evidence.</p>\n'
         f'<p class="meta">Exported {escape(export.exported_at)} · schema {escape(export.schema_version)}</p>\n'
         "</header>\n"
         f'<div class="stats">{stats}</div>\n'
         f"{table}"
     )
-    return _page("HSF progress", body)
+    return _page("HSF practice progress", body)
 
 
 def _assignment_page(item: ExportedAssignment) -> str:
@@ -219,7 +220,7 @@ def _challenge_section(challenge: ExportedChallenge) -> str:
         "</dl>\n",
     ]
     if challenge.objectives:
-        parts.append("<h3>Objectives</h3>\n<ul>\n")
+        parts.append("<h3>Practice objectives</h3>\n<ul>\n")
         parts.extend(f"<li>{escape(objective)}</li>\n" for objective in challenge.objectives)
         parts.append("</ul>\n")
     if challenge.constraints:
@@ -227,7 +228,7 @@ def _challenge_section(challenge: ExportedChallenge) -> str:
         parts.extend(f"<li>{escape(constraint)}</li>\n" for constraint in challenge.constraints)
         parts.append("</ul>\n")
     if challenge.deliverables:
-        parts.append("<h3>Deliverables</h3>\n<ul>\n")
+        parts.append("<h3>Practice deliverables</h3>\n<ul>\n")
         for deliverable in challenge.deliverables:
             required = " (required)" if deliverable.required else ""
             path = f" — <code>{escape(deliverable.path)}</code>" if deliverable.path else ""

@@ -77,7 +77,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       // Keep the fallback message when the body is not the JSON error envelope.
     }
     if (response.status === 401) {
-      message = "This action needs the bearer token printed by 'hsf serve'. Add it in the header.";
+      message = "This action needs the write token printed by 'hsf serve'. Paste it into the Write token field in the header.";
     }
     throw new ApiError(response.status, code, message);
   }

@@ -13,7 +13,7 @@ from hsf.cli.console import EXIT_CONTENT_ERROR, EXIT_STATE_ERROR, emit_json, fai
 from hsf.cli.session import open_service
 from hsf.engine.progression import ChallengeProgress
 
-path_app = typer.Typer(no_args_is_help=True, help="Select and inspect the practising skill path.")
+path_app = typer.Typer(no_args_is_help=True, help="Select and inspect the skill path you are practising.")
 
 _JsonOption = Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")]
 
@@ -23,7 +23,7 @@ def use_path(
     skill_id: Annotated[str, typer.Argument(help="Skill id, for example computer-science/fundamentals.")],
     as_json: _JsonOption = False,
 ) -> None:
-    """Select a skill path. Does not create an assignment."""
+    """Select a skill path to practise. Does not create an assignment."""
     service = open_service()
     try:
         record = service.use_path(skill_id)
@@ -37,7 +37,10 @@ def use_path(
 
     typer.echo(f"Selected path: {skill.id} (v{skill.version})")
     typer.echo(f"Title: {skill.title}")
-    typer.echo(f"Challenges: {len(skill.challenge_ids)}. Run 'hsf path status' to see progress.")
+    typer.echo(
+        f"Challenges: {len(skill.challenge_ids)}, ordered from foundations to capstone. "
+        "Run 'hsf path status' to see your progress."
+    )
 
 
 @path_app.command("status")
@@ -84,13 +87,17 @@ def _print_status(status: PathStatus) -> None:
         typer.echo("Active assignment: none")
 
     typer.echo("")
-    typer.echo("Progress:")
+    typer.echo("Your practice progress:")
     for entry in status.progress:
         _print_progress_entry(entry)
+    if status.active is None:
+        typer.echo("")
+        typer.echo("Next step: run 'hsf challenge next' to take the next eligible challenge.")
 
 
 def _print_progress_entry(entry: ChallengeProgress) -> None:
     marker = "*" if entry.state.value == "active" else " "
+    label = entry.state.value.replace("_", " ")
     typer.echo(
-        f" {marker} {entry.challenge.sequence}. {entry.challenge.id}  {entry.challenge.title}  [{entry.state.value}]"
+        f" {marker} {entry.challenge.sequence}. {entry.challenge.id}  {entry.challenge.title}  [{label}]"
     )

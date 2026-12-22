@@ -40,7 +40,7 @@ def export_progress(
     out: Annotated[Path, typer.Option("--out", help="Fresh directory to write the export into.")],
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
-    """Write readable progress metadata and captured submission files."""
+    """Write a portable snapshot of your practice progress metadata and captured submission files."""
     export = open_export_service().collect()
     try:
         root = _prepare_output(out)
@@ -69,7 +69,7 @@ def export_progress(
         f"Exported {summary['assignments']} assignment(s), {summary['submissions']} submission(s), "
         f"and {summary['files']} file(s) to {root}."
     )
-    typer.echo("Review the output before you commit or push it. HSF does not push or deploy.")
+    typer.echo("Review the export before you commit or push it. HSF does not push or deploy.")
 
 
 def export_site(
@@ -80,7 +80,7 @@ def export_site(
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
-    """Write a static HTML progress site; requires confirmation before writing."""
+    """Write a static HTML site that shows your practice progress; requires confirmation before writing."""
     export = open_export_service().collect()
     summary = _summary(export, out.expanduser())
     typer.secho("About to write a static site from local progress:", fg=typer.colors.YELLOW, err=True)
@@ -113,7 +113,7 @@ def export_site(
     if as_json:
         emit_json(summary)
         return
-    typer.echo(f"Wrote {len(pages)} page(s) to {root}. Open {root / 'index.html'} to preview.")
+    typer.echo(f"Wrote {len(pages)} page(s) to {root}. Open {root / 'index.html'} to preview your practice trail.")
     typer.echo("HSF does not commit, push, or deploy. Review the files before publishing.")
 
 

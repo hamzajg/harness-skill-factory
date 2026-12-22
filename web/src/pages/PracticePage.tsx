@@ -99,8 +99,8 @@ export function PracticePage({ onBrowsePaths, onOpenChallenge }: PracticePagePro
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Practice</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Your selected path, progress, and active assignment. Assign the next eligible challenge, then take it by
-          preparing its local workspace.
+          Your selected path, progress, and active assignment. Take the next challenge in sequence, then prepare
+          its local workspace and practise the craft in your own editor.
         </p>
       </div>
 
@@ -109,9 +109,10 @@ export function PracticePage({ onBrowsePaths, onOpenChallenge }: PracticePagePro
 
       {data !== null && data.path === null && (
         <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h3 className="text-base font-semibold text-slate-900">No path selected yet</h3>
+          <h3 className="text-base font-semibold text-slate-900">Pick a path to start leveling up</h3>
           <p className="mt-1 text-sm text-slate-600">
-            Choose a skill path first. Then HSF can assign the next challenge from that path.
+            Choose a skill path first. HSF will then assign the next challenge in sequence—from foundations to
+            capstone—so each step builds on the last.
           </p>
           <button
             type="button"
@@ -189,7 +190,8 @@ export function PracticePage({ onBrowsePaths, onOpenChallenge }: PracticePagePro
               {data.assignment === null ? (
                 <div className="mt-3 space-y-3">
                   <p className="text-sm text-slate-600">
-                    No challenge is active. HSF picks the next eligible challenge deterministically from your path.
+                    No challenge is active. HSF picks the next eligible challenge deterministically from your path,
+                    in progression order.
                   </p>
                   <button
                     type="button"
@@ -260,8 +262,9 @@ export function PracticePage({ onBrowsePaths, onOpenChallenge }: PracticePagePro
                     </button>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Preparing copies the declared starter files into your local workspace and never overwrites edits.
-                    Running checks, submissions, and AI review come later.
+                    Preparing copies the declared starter files into your local workspace and never overwrites your
+                    edits. Run checks, capture a submission, and review feedback from the CLI or an MCP host; this
+                    browser view covers choosing paths, starting challenges, and preparing workspaces.
                   </p>
                 </div>
               )}

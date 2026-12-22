@@ -15,7 +15,7 @@ from hsf.domain.models import Challenge, PracticeMode
 
 _PRACTICE_MODES = ("pure-craft", "ai-mentor", "engineering-review")
 
-challenge_app = typer.Typer(no_args_is_help=True, help="Resolve and inspect the active challenge.")
+challenge_app = typer.Typer(no_args_is_help=True, help="Resolve and inspect the challenge you are practising.")
 
 _JsonOption = Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")]
 _PracticeModeOption = Annotated[
@@ -48,6 +48,7 @@ def next_challenge(
     if view.created:
         typer.echo(f"Assignment created: {view.assignment.id}")
         typer.echo(f"Workspace: {view.assignment.workspace}")
+        typer.echo("Next: run 'hsf open' to copy the starter files and open the challenge page.")
     else:
         typer.echo(f"Active assignment already open: {view.assignment.id}")
         typer.echo("Run 'hsf continue' to resolve it before requesting the next challenge.")
@@ -113,3 +114,6 @@ def _print_assignment(view: AssignmentView) -> None:
         for deliverable in challenge.deliverables:
             required = "required" if deliverable.required else "optional"
             typer.echo(f"  - {deliverable.id} ({required}): {deliverable.description}")
+
+    typer.echo("")
+    typer.echo("Next: run 'hsf open' to prepare the workspace and open the challenge page.")

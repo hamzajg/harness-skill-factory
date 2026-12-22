@@ -112,6 +112,10 @@ export function ChallengePage({ challengeId, onBack, onGoPractice }: ChallengePa
           <ErrorBanner error={actionError} />
         </div>
         <p className="mt-4 text-sm leading-6 text-slate-700">{challenge.summary}</p>
+        <p className="mt-2 text-xs text-slate-500">
+          Work through the challenge yourself in the prepared workspace. Checks and assessment will give you
+          evidence for your next iteration—not a final verdict on your ability.
+        </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {challenge.practice_modes.map((mode) => (
             <Pill key={mode}>{mode}</Pill>

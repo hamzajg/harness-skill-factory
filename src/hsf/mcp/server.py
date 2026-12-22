@@ -90,22 +90,27 @@ _ERROR_LIMIT: Final = 600
 #: Server instructions surfaced to MCP hosts. Kept self-contained and short so a
 #: host that only reads the leading text still understands the boundary.
 _INSTRUCTIONS: Final = (
-    "Harness Skill Factory (HSF) exposes learning-lifecycle capabilities for a local learner: browse "
-    "skills, select a skill path, start the next challenge (which pins an assignment and provisions its "
+    "Harness Skill Factory (HSF) helps a learner practise engineering skills, level up their competence, "
+    "and build confidence writing code themselves, including while working with an AI coding host. HSF "
+    "exposes learning-lifecycle capabilities for a local learner: browse skill paths, select one to "
+    "practise, start the next challenge in sequence (which pins an assignment and provisions its "
     "workspace), inspect the active assignment and challenge, read the assessment rubric, run the "
     "challenge's declared checks, capture a submission, read any stored assessment, request a bounded "
     "host-managed assessment package (which requires explicit, submission-scoped consent), record a "
-    "validated assessment draft, and record a continuation. HSF does not expose "
-    "shell, filesystem, or database tools; use your host's own tools for development work. Practice "
-    "mode is a declared policy, not an enforced sandbox, and MCP cannot disable your host's native "
-    "tools. Ask the learner before running checks, capturing a submission, or releasing learner source "
-    "to a host-managed assessment, and never present a verdict HSF did not record as evidence."
+    "validated assessment draft, and record a continuation. Support the learner's own reasoning and "
+    "implementation rather than solving the challenge for them; treat checks and assessments as "
+    "evidence for the next iteration, not proof of mastery. HSF does not expose shell, filesystem, or "
+    "database tools; use your host's own tools for development work. Practice mode is a declared "
+    "policy, not an enforced sandbox, and MCP cannot disable your host's native tools. Ask the learner "
+    "before running checks, capturing a submission, or releasing learner source to a host-managed "
+    "assessment, and never present a verdict HSF did not record as evidence."
 )
 
 _ASSESSMENT_NOTE: Final = (
     "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "
     "is recorded by 'hsf review' and pinned to the exact challenge and rubric it was scored against; these "
-    "tools never derive a new verdict."
+    "tools never derive a new verdict. Treat stored assessments as feedback for the next practice "
+    "iteration, not proof of mastery."
 )
 
 _PACKAGE_NOTE: Final = (
@@ -114,7 +119,8 @@ _PACKAGE_NOTE: Final = (
     "evidence, and the captured submission files as untrusted data, and no secret, credential, or writable "
     "path. Analyse it with your own tools, then return a draft matching the supplied ai-assessment-draft "
     "contract to 'hsf_record_assessment'; HSF validates and records it through the same append-only path the "
-    "CLI uses. HSF never executes the model's output and never changes your files."
+    "CLI uses. Keep the feedback focused on the learner's own next iteration, and never execute the model's "
+    "output or change the learner's files."
 )
 
 
@@ -142,7 +148,7 @@ def build_server(runtime: Runtime) -> MCPServer[None]:
 def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
     @server.tool(name="hsf_list_skills")
     def hsf_list_skills() -> SkillList:
-        """List the skills available in the local HSF content catalogue."""
+        """List the validated skill paths available in the local HSF catalogue."""
         with _translated(ToolError):
             skills = runtime.catalogue.list_skills()
         return SkillList(items=tuple(_skill_summary(skill) for skill in skills), total=len(skills))
@@ -166,7 +172,7 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
             practice_modes=tuple(skill.practice_modes),
             message=(
                 f"Selected path {skill.id} (v{skill.version}). "
-                "Call hsf_start_challenge to resolve and start the next eligible challenge."
+                "Call hsf_start_challenge to resolve and start the next eligible challenge in sequence."
             ),
         )
 
@@ -227,11 +233,12 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
 
     @server.tool(name="hsf_run_checks")
     def hsf_run_checks(confirm: bool = False, expected_consent: ConsentScope | None = None) -> CheckRunOutcome:
-        """Run the active challenge's declared checks; requires explicit confirmation.
+        """Run the active challenge's declared checks and record the evidence; requires explicit confirmation.
 
         Confirmation is deliberate: the runtime consent is always re-derived from
         the current assignment, so the ``expected_consent`` echo is only checked
-        for staleness and can never grant execution on its own.
+        for staleness and can never grant execution on its own. Treat the result
+        as evidence for the learner's next iteration, not proof of mastery.
         """
         with _translated(ToolError):
             service = runtime.practice_service()
@@ -272,7 +279,7 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
 
     @server.tool(name="hsf_submit")
     def hsf_submit(confirm: bool = False, expected_content_digest: str | None = None) -> SubmissionOutcome:
-        """Capture the active workspace as an immutable submission; requires confirmation."""
+        """Capture the active workspace as an immutable submission snapshot; requires confirmation."""
         with _translated(ToolError):
             service = runtime.practice_service()
             view = service.active()
@@ -408,7 +415,7 @@ def _register_tools(server: MCPServer[None], runtime: Runtime) -> None:
 
     @server.tool(name="hsf_continue")
     def hsf_continue(reason: str | None = None) -> ContinueOutcome:
-        """Record a continuation decision and resolve the next eligible challenge."""
+        """Record a continuation decision and resolve the next eligible challenge in sequence."""
         with _translated(ToolError):
             result = runtime.progression_service().advance("continue", reason=reason)
         next_assignment = result.next_assignment
@@ -429,7 +436,7 @@ def _register_resources(server: MCPServer[None], runtime: Runtime) -> None:
     @server.resource(
         "hsf://skill/{+skill_id}",
         name="hsf-skill-context",
-        description="Read-only context for one catalogue skill and its ordered challenges.",
+        description="Read-only context for one skill path and its challenges in progression order.",
         mime_type="application/json",
     )
     def hsf_skill_resource(skill_id: str) -> str:
@@ -491,11 +498,15 @@ def _register_resources(server: MCPServer[None], runtime: Runtime) -> None:
 def _register_prompts(server: MCPServer[None], runtime: Runtime) -> None:
     @server.prompt(
         name="hsf-practice-briefing",
-        description="A short briefing on using HSF for the current practice session.",
+        description="A short briefing on using HSF to support the learner's current practice session.",
     )
     def hsf_practice_briefing() -> str:
         lines = [
-            "You are assisting a learner who practises engineering skills with Harness Skill Factory (HSF).",
+            "You are assisting a learner who is practising engineering skills with Harness Skill Factory (HSF).",
+            "Support the learner's own reasoning and implementation so they level up their competence and build",
+            "confidence writing code themselves—do not solve the challenge for them. Explain concepts, ask",
+            "guiding questions, and offer graduated hints. Treat checks and assessments as evidence for the",
+            "next practice iteration, not proof of mastery.",
             "Use the HSF tools for the learning lifecycle: select a skill path (hsf_select_path), start the",
             "next challenge (hsf_start_challenge), read the challenge and rubric, run the challenge's declared",
             "checks, and capture a submission. HSF exposes no shell or file tools. Practice mode is a declared",

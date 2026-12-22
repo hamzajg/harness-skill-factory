@@ -16,7 +16,8 @@ export function SkillsPage({ onOpenSkill }: SkillsPageProps) {
       <div>
         <h2 className="text-2xl font-semibold text-slate-900">Skill paths</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Browse the curated paths. Open a path to see its challenges, select it, then assign the next challenge.
+          Choose a path to level up step by step. Each one runs from foundations to capstone and names the
+          competencies you build, so you always know what to practise next.
         </p>
       </div>
 
@@ -97,7 +98,7 @@ export function SkillPage({ skillId, onBack, onOpenChallenge, onGoPractice }: Sk
     setMessage(null);
     try {
       await api.selectPath(skillId);
-      setMessage("Path selected. You can now assign the next challenge in Practice.");
+      setMessage("Path selected. Head to Practice to take the next challenge and keep leveling up.");
       reload();
     } catch (err) {
       setActionError(toApiError(err, "Could not select this path."));
@@ -183,8 +184,8 @@ export function SkillPage({ skillId, onBack, onOpenChallenge, onGoPractice }: Sk
               <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 className="text-base font-semibold text-slate-900">Challenges</h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Ordered by the path. The progression engine picks the next eligible challenge in sequence. Open a
-                  challenge to view its details and start it directly.
+                  Ordered from foundations to capstone. The progression engine picks the next eligible challenge in
+                  sequence. Open any challenge to read what it asks of you and start it directly.
                 </p>
                 <ol className="mt-4 space-y-2">
                   {data.skill.challenges.map((challenge) => (
@@ -213,7 +214,7 @@ export function SkillPage({ skillId, onBack, onOpenChallenge, onGoPractice }: Sk
 
             <div className="space-y-6">
               <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-base font-semibold text-slate-900">Learning outcomes</h3>
+                <h3 className="text-base font-semibold text-slate-900">What you will be able to do</h3>
                 <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
                   {data.skill.learning_outcomes.map((outcome) => (
                     <li key={outcome}>{outcome}</li>
@@ -221,7 +222,7 @@ export function SkillPage({ skillId, onBack, onOpenChallenge, onGoPractice }: Sk
                 </ul>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="text-base font-semibold text-slate-900">Competencies</h3>
+                <h3 className="text-base font-semibold text-slate-900">Competencies you build</h3>
                 <ul className="mt-3 space-y-3">
                   {data.skill.competencies.map((competency) => (
                     <li key={competency.id}>

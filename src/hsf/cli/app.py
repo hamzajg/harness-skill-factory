@@ -78,7 +78,10 @@ from hsf.workspace.errors import WorkspaceError
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="Harness Skill Factory: curate, practise, and assess engineering skills locally.",
+    help=(
+        "Harness Skill Factory: practise engineering skills locally, level up your competence, "
+        "and build confidence writing code yourself."
+    ),
 )
 app.add_typer(skills_app, name="skills")
 app.add_typer(path_app, name="path")
@@ -256,10 +259,13 @@ def continue_practice(
 
     typer.echo(f"Recorded '{result.decision.action}' for {result.resolved.challenge_id} ({result.resolved.id}).")
     if result.next_assignment is None:
-        typer.echo("No further challenge is eligible. The path is complete or awaiting a gate.")
+        typer.echo(
+            "No further challenge is eligible. The path is complete or waiting on a gate; "
+            "run 'hsf path status' to see where you stand."
+        )
     else:
         typer.echo(f"Next challenge: {result.next_assignment.challenge_id} (assignment {result.next_assignment.id})")
-        typer.echo("Run 'hsf challenge show' to review it.")
+        typer.echo("Run 'hsf challenge show' to review it, then 'hsf open' to prepare your workspace.")
 
 
 @app.command()
@@ -269,7 +275,7 @@ def history(
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
-    """List the learner's assignments, oldest first."""
+    """List your recorded assignments and practice decisions, oldest first."""
     service = open_service()
     assignments = service.history(challenge_id=challenge)
 
@@ -278,7 +284,10 @@ def history(
         return
 
     if not assignments:
-        typer.echo("No assignments recorded yet.")
+        typer.echo(
+            "No assignments recorded yet. Select a skill path with 'hsf path use <skill-id>' "
+            "and take your first challenge with 'hsf challenge next'."
+        )
         return
 
     typer.echo(f"{len(assignments)} assignment(s):")
@@ -301,7 +310,7 @@ def open_page(
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
-    """Provision the active workspace and open its local HTML challenge page."""
+    """Prepare the active workspace and open its local HTML challenge page."""
     service = open_workspace_service()
     try:
         prepared = service.prepare()
@@ -354,7 +363,11 @@ def test(
     ] = False,
     as_json: Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")] = False,
 ) -> None:
-    """Run the active challenge's declared checks and record the evidence."""
+    """Run the active challenge's declared checks and record the evidence.
+
+    Passing checks is evidence of practice, not proof of mastery: treat the
+    result as feedback for your next iteration.
+    """
     service = open_practice_service()
     try:
         target = service.target()
@@ -460,6 +473,16 @@ def _print_checks(result: CheckRunResult) -> None:
                 typer.echo(item.stdout.rstrip())
             if item.stderr.strip():
                 typer.secho(item.stderr.rstrip(), err=True)
+    if result.evidence and all(item.status == "passed" for item in result.evidence):
+        typer.echo(
+            "All checks passed. Next: run 'hsf submit' to capture this attempt, then "
+            "'hsf review' to assess it against the rubric."
+        )
+    elif any(item.status == "failed" for item in result.evidence):
+        typer.echo(
+            "Some checks failed. Treat the output as feedback, revise your solution, and run "
+            "'hsf test --yes' again."
+        )
 
 
 def _check_payload(evidence: CheckEvidence) -> dict[str, Any]:
@@ -535,6 +558,7 @@ def submit(
         typer.echo(f"Linked {count} check evidence record(s) from this exact snapshot.")
     else:
         typer.echo("No check evidence matches this snapshot; run 'hsf test' then submit again to link it.")
+    typer.echo("Next: run 'hsf review' to assess this attempt against the challenge rubric.")
 
 
 def _submission_payload(result: SubmissionResult) -> dict[str, Any]:
@@ -583,7 +607,8 @@ def review(
     that exact snapshot. Manually supplied qualitative results come from
     ``--judgements``; a criterion with no judgement is recorded as
     ``not_assessed`` rather than as a zero. The assessment is appended and never
-    overwrites an earlier one (M5).
+    overwrites an earlier one (M5). Findings cite available evidence and are
+    feedback for your next iteration, not a verdict on your ability.
 
     With ``--ai`` the assessment is produced by the configured provider instead:
     it is validated against the structured contract, labelled by its origin, and
@@ -766,6 +791,9 @@ def mentor(
 ) -> None:
     """Ask a policy-compliant mentor that explains concepts without solving the challenge.
 
+    Use it to reason through the problem and build your own understanding; the
+    mentor should guide your thinking, not replace it.
+
     Sending the challenge context to a model provider requires explicit consent:
     the command prints what it will send and, without ``--yes``, exits with the
     consent-required code. The active practice mode is a declared policy, not a
@@ -814,9 +842,9 @@ def hint(
 ) -> None:
     """Request one graduated hint, never more revealing than the challenge approves.
 
-    The challenge's declared hint level caps what may be requested; a request
-    above it is refused rather than silently downgraded. Sending the context
-    requires explicit consent (M6).
+    A hint is a nudge for your own reasoning: the challenge's declared hint level
+    caps what may be requested, and a request above it is refused rather than
+    silently downgraded. Sending the context requires explicit consent (M6).
     """
     requested = _parse_hint_level(level)
     service = open_ai_service()

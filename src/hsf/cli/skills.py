@@ -17,7 +17,7 @@ from hsf.cli.console import EXIT_CONTENT_ERROR, emit_json, fail
 from hsf.cli.session import load_catalogue
 from hsf.domain.models import Skill
 
-skills_app = typer.Typer(no_args_is_help=True, help="Browse the validated content catalogue.")
+skills_app = typer.Typer(no_args_is_help=True, help="Browse skill paths, competencies, and ordered challenges.")
 
 _JsonOption = Annotated[bool, typer.Option("--json", help="Emit stable, machine-readable JSON.")]
 
@@ -50,7 +50,7 @@ def show_skill(
     skill_id: Annotated[str, typer.Argument(help="Skill id, for example computer-science/fundamentals.")],
     as_json: _JsonOption = False,
 ) -> None:
-    """Show a skill with its outcomes, competencies, and ordered challenges."""
+    """Show a skill path with its outcomes, competencies, and ordered challenges."""
     catalogue = _load_catalogue()
     try:
         record = catalogue.get_skill(skill_id)
@@ -103,7 +103,7 @@ def _print_skill(record: SkillRecord, challenges: Sequence[ChallengeRecord]) -> 
         typer.echo(f"  - {competency.id}: {competency.title} [{dimensions}]")
 
     typer.echo("")
-    typer.echo(f"Challenges ({len(challenges)}), in path order:")
+    typer.echo(f"Challenges ({len(challenges)}), ordered from foundations to capstone:")
     for record_entry in challenges:
         challenge = record_entry.challenge
         typer.echo(

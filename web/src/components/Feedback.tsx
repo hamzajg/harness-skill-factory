@@ -37,11 +37,22 @@ const STATE_STYLES: Record<string, string> = {
   abandoned: "bg-rose-100 text-rose-800",
 };
 
+const STATE_LABELS: Record<string, string> = {
+  not_started: "not started",
+  active: "in progress",
+  continued: "continued",
+  completed: "completed",
+  skipped: "skipped",
+  revisit: "revisit later",
+  abandoned: "left aside",
+};
+
 export function StateBadge({ state }: { state: string }) {
   const style = STATE_STYLES[state] ?? "bg-slate-100 text-slate-700";
+  const label = STATE_LABELS[state] ?? state.replace(/_/g, " ");
   return (
     <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>
-      {state.replace(/_/g, " ")}
+      {label}
     </span>
   );
 }

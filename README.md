@@ -7,6 +7,8 @@ Harness Skill Factory (HSF) is an open ecosystem for developing, practicing, eva
 
 The initial product is a local-first CLI practice environment. It selects a curated challenge from a versioned content catalogue, provisions a learner workspace, presents the challenge as a local HTML page, captures submissions, runs deterministic checks, and optionally uses AI to provide evidence-based feedback.
 
+AI can produce implementation faster than ever, but confidence in code still comes from having written, broken, debugged, and explained it yourself. HSF is deliberate practice for that confidence: skill paths ordered from foundations to capstone, real local workspaces, deterministic checks, and evidence-based feedback that turns passing attempts into demonstrated competence — not the other way around.
+
 ## Product principles
 
 1. **Practice is the product.** Learners do the engineering work; the system structures and evaluates it.

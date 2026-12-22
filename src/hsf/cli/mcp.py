@@ -22,7 +22,8 @@ def serve() -> None:
 
     The server reuses the shared runtime composition root, so it reads and writes
     the same local HSF home, database, and content catalogue as every other
-    command. Protocol messages are the only thing written to stdout.
+    command. Protocol messages are the only thing written to stdout. A host uses
+    these tools to support the learner's own practice, not to replace it.
     """
     try:
         from hsf.mcp.server import build_server

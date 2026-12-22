@@ -118,17 +118,20 @@ _HANDLED_ERRORS: Final = (
 _ASSESSMENT_NOTE: Final = (
     "Existing deterministic evidence, submission status, and stored assessments only. Each stored assessment "
     "is recorded by 'hsf review' and pinned to the exact challenge and rubric it was scored against; this "
-    "read path never derives a new verdict."
+    "read path never derives a new verdict. Treat stored assessments as feedback for your next practice "
+    "iteration, not proof of mastery."
 )
 
 _DESCRIPTION: Final = (
-    "A local-only REST surface over the Harness Skill Factory learning-lifecycle use cases. It reuses "
-    "the same runtime as the CLI and the MCP server, so all three read and write identical local "
-    "learner state. The service binds to loopback (127.0.0.1) by default and is not a hardened "
-    "multi-user server: state-changing requests require a local bearer token and cross-origin browser "
-    "writes are rejected. Binding to a non-loopback host is an explicit opt-in that then requires the "
-    "bearer token on every request; it exposes local learner state and the ability to run challenge "
-    "code to the network, so do it only on a trusted network you control."
+    "A local-only REST surface for practising engineering skills with Harness Skill Factory: browse "
+    "curated skill paths, work through challenges in progression order, and gather deterministic, "
+    "evidence-based feedback on your attempts. It reuses the same runtime as the CLI and the MCP "
+    "server, so all three read and write identical local learner state. The service binds to loopback "
+    "(127.0.0.1) by default and is not a hardened multi-user server: state-changing requests require a "
+    "local bearer token and cross-origin browser writes are rejected. Binding to a non-loopback host "
+    "is an explicit opt-in that then requires the bearer token on every request; it exposes local "
+    "learner state and the ability to run challenge code to the network, so do it only on a trusted "
+    "network you control."
 )
 
 
@@ -153,7 +156,7 @@ def create_app(
     app = FastAPI(
         title="Harness Skill Factory local API",
         version=__version__,
-        summary="Local REST surface over the HSF learning-lifecycle use cases.",
+        summary="Local REST surface for practising engineering skills with evidence-based feedback.",
         description=_DESCRIPTION,
         openapi_url="/openapi.json",
         docs_url="/docs",
@@ -226,13 +229,13 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
 
     @app.get("/api/v1/skills", response_model=SkillList, tags=["catalogue"])
     def list_skills() -> SkillList:
-        """List every validated skill in the local catalogue."""
+        """List every validated skill path in the local catalogue."""
         skills = runtime.catalogue.list_skills()
         return SkillList(items=tuple(_skill_summary(skill) for skill in skills), total=len(skills))
 
     @app.get("/api/v1/skills/{skill_id:path}", response_model=SkillDetail, tags=["catalogue"])
     def get_skill(skill_id: str) -> SkillDetail:
-        """Return one skill's metadata and ordered challenges."""
+        """Return one skill path's metadata, competencies, and challenges in progression order."""
         record = runtime.catalogue.get_skill(skill_id)
         challenges = runtime.catalogue.list_challenges(skill_id)
         return _skill_detail(record.skill, challenges)
@@ -252,7 +255,7 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
 
     @app.post("/api/v1/paths/current", response_model=PathResponse, tags=["progression"])
     def select_path(request: PathSelectionRequest) -> PathResponse:
-        """Select a skill path without creating an assignment."""
+        """Select a skill path to practise without creating an assignment."""
         record = runtime.progression_service().use_path(request.skill_id)
         return PathResponse(skill=_skill_summary(record.skill))
 
@@ -300,7 +303,7 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         tags=["workspace"],
     )
     def prepare_workspace(assignment_id: str) -> WorkspacePrepareResponse:
-        """Provision the active assignment's workspace and render its local page."""
+        """Provision the active assignment's workspace and render its local practice page."""
         progression = runtime.progression_service()
         progression.assignment(assignment_id)
         _require_active(progression.active().assignment.id, assignment_id)
@@ -311,8 +314,9 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
             copied=prepared.copied,
             preserved=prepared.preserved,
             message=(
-                "Workspace ready. Edit the starter files in your local workspace with your editor; "
-                "existing edits are never overwritten."
+                "Workspace ready. Work through the challenge in your local workspace with your editor; "
+                "existing edits are never overwritten. When you are ready, run checks and capture an "
+                "attempt from the CLI or an MCP host."
             ),
         )
 
@@ -411,7 +415,8 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
         """Return the existing evidence, submission status, and stored assessments for a submission.
 
         Read-only. The assessments are the same stored records ``hsf review`` and
-        the MCP surface return; this path derives no new verdict.
+        the MCP surface return; this path derives no new verdict. Treat them as
+        feedback for the next practice iteration, not proof of mastery.
         """
         service = runtime.practice_service()
         submission = service.submission(submission_id)
@@ -439,11 +444,12 @@ def _register_routes(app: FastAPI, runtime: Runtime) -> None:
 
     @app.get("/api/v1/progress", response_model=ProgressResponse, tags=["progression"])
     def progress(skill_id: str | None = None) -> ProgressResponse:
-        """Return per-challenge progress for one skill and its active assignment.
+        """Return per-challenge practice progress for one skill and its active assignment.
 
         Defaults to the selected path when ``skill_id`` is omitted. Passing a
         ``skill_id`` reports that skill's progress without changing the selected
         path, so a skill page can show challenge status before selection.
+        Progress records work completed, not durable mastery.
         """
         service = runtime.progression_service()
         status = service.path_status() if skill_id is None else service.progress_for(skill_id)

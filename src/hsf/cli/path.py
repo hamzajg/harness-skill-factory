@@ -98,6 +98,4 @@ def _print_status(status: PathStatus) -> None:
 def _print_progress_entry(entry: ChallengeProgress) -> None:
     marker = "*" if entry.state.value == "active" else " "
     label = entry.state.value.replace("_", " ")
-    typer.echo(
-        f" {marker} {entry.challenge.sequence}. {entry.challenge.id}  {entry.challenge.title}  [{label}]"
-    )
+    typer.echo(f" {marker} {entry.challenge.sequence}. {entry.challenge.id}  {entry.challenge.title}  [{label}]")

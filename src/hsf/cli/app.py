@@ -480,8 +480,7 @@ def _print_checks(result: CheckRunResult) -> None:
         )
     elif any(item.status == "failed" for item in result.evidence):
         typer.echo(
-            "Some checks failed. Treat the output as feedback, revise your solution, and run "
-            "'hsf test --yes' again."
+            "Some checks failed. Treat the output as feedback, revise your solution, and run 'hsf test --yes' again."
         )
 
 
